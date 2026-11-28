@@ -119,11 +119,16 @@ class RowRenderTests(unittest.TestCase):
         p = project()
         p.style.painted = p.style.fill = '#bfe0ff'
         image = Renderer().frame(p, 3.99)
+        lines, positions = Renderer().cue_geometry(p, p.cues[0])
+        g, (x, _) = lines[1][2], positions[1]
         x1 = text_area(p.style)[2]
-        for top, bottom in self.row_bands(p):
+        for index, (row, (top, bottom)) in enumerate(zip(g.rows, self.row_bands(p))):
+            self.assertAlmostEqual(x + row.x + row.width, x1)  # Both rows end at the margin...
+            # ...and the ink is drawn there: the last glyph's own right bearing varies by font.
+            ink = x + max(run.path.boundingRect().right() for run in g.runs if run.row == index)
             xs = text_columns(image, top, bottom)
             self.assertTrue(xs)
-            self.assertAlmostEqual(max(xs), x1, delta=4)
+            self.assertAlmostEqual(max(xs), ink, delta=2.5)
 
     def test_plain_repaint_sweeps_the_first_row_then_the_second(self):
         p = project(primary='translation')
@@ -139,7 +144,8 @@ class RowRenderTests(unittest.TestCase):
         self.assertFalse(painted_columns(image, *bands[1]))
         image = Renderer().frame(p, 4 * (first + (1 - first) * .5))  # First row done, half the second.
         row_one = painted_columns(image, *bands[0])
-        self.assertGreater(max(row_one), x + g.rows[0].width - 6)
+        ink = x + max(run.path.boundingRect().right() for run in g.runs if run.row == 0)
+        self.assertGreater(max(row_one), ink - 3)  # The first row is fully repainted.
         self.assertTrue(painted_columns(image, *bands[1]))
 
     def test_mark_across_the_break_paints_its_first_part_first(self):
