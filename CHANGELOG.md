@@ -2,11 +2,11 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
-## Unreleased
+## 1.2.0-beta — 2026-11-28
 
-**English:** line breaks inside a phrase. Press Enter in the Original or Translation box and that line becomes two (or more) rows in the video, aligned to its side, so a long Spanish or Japanese line no longer needs a separate phrase. The plain repaint sweeps row after row, syllable marks may cross the break, and the margin warning measures the widest row and the whole block. The phrase table and the `|` syllable field show the break as ↵ (type ↵ there to add one).
+**English:** line breaks inside a phrase. Press Enter in the Original or Translation box and that line becomes two (or more) rows in the video, aligned to its side, so a long Spanish or Japanese line no longer needs a separate phrase. The plain repaint sweeps row after row, syllable marks may cross the break, and the margin warning measures the widest row and the whole block. The phrase table and the `|` syllable field show the break as ↵; Shift+Enter adds one while editing a table cell. Delete in the phrase table removes the selected phrase (undoable).
 
-**Español:** saltos de línea dentro de una frase. Pulsa Enter en el recuadro Original o Traducción y esa línea pasa a dos (o más) renglones en el video, alineados a su lado, así una línea larga en español o japonés ya no necesita una frase aparte. El repintado simple recorre renglón tras renglón, las marcas de sílabas pueden cruzar el salto y el aviso de márgenes mide el renglón más ancho y el bloque completo. La tabla de frases y el campo de sílabas con `|` muestran el salto como ↵ (escribe ↵ ahí para agregar uno).
+**Español:** saltos de línea dentro de una frase. Pulsa Enter en el recuadro Original o Traducción y esa línea pasa a dos (o más) renglones en el video, alineados a su lado, así una línea larga en español o japonés ya no necesita una frase aparte. El repintado simple recorre renglón tras renglón, las marcas de sílabas pueden cruzar el salto y el aviso de márgenes mide el renglón más ancho y el bloque completo. La tabla de frases y el campo de sílabas con `|` muestran el salto como ↵; Shift+Enter agrega uno al editar una celda de la tabla. Supr en la tabla de frases borra la frase seleccionada (se puede deshacer).
 
 ## 1.0.1-beta — 2026-10-31
 

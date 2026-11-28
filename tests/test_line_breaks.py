@@ -6,7 +6,9 @@ os.environ.setdefault('LYRIC_CANDLE_LANG', 'es')
 import unittest
 from unittest import mock
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from lyric_candle.app import MainWindow
 from lyric_candle.model import Cue, Keyframe, Project, Span, clean_lines, from_dict, read_breaks, show_breaks, text_area, to_dict
@@ -208,6 +210,54 @@ class LineBreakEditorTests(unittest.TestCase):
         w.apply_split()
         spans = w.project.cues[0].original_spans
         self.assertEqual([(s.begin, s.end) for s in spans], [(0, 2), (2, 6), (6, 8)])
+
+    def edit_cell(self, row, col):
+        w = self.w
+        w.show()
+        APP.processEvents()
+        w.table.setCurrentCell(row, col)
+        w.table.editItem(w.table.item(row, col))
+        APP.processEvents()
+        editors = [e for e in w.table.findChildren(QLineEdit) if e.isVisible()]
+        self.assertEqual(len(editors), 1)
+        return editors[0]
+
+    def test_shift_enter_in_a_table_cell_adds_a_break(self):
+        w = self.w
+        editor = self.edit_cell(0, 3)
+        editor.setText('Kagayaku')
+        editor.end(False)
+        QTest.keyClick(editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        editor.insert('sekai')
+        self.assertTrue(editor.isVisible())  # Still editing: Shift+Enter did not commit.
+        self.assertEqual(editor.text(), 'Kagayaku ↵ sekai')
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        APP.processEvents()
+        self.assertEqual(w.project.cues[0].original, 'Kagayaku\nsekai')
+
+    def test_delete_key_removes_the_selected_phrase_and_undo_restores_it(self):
+        w = self.w
+        w.project.cues.append(Cue(start=5, end=6, original='Otra', translation='Other'))
+        w.project.duration = 6
+        w.refresh_all()
+        w.show()
+        w.activateWindow()
+        w.table.selectRow(1)
+        w.table.setFocus()
+        APP.processEvents()
+        QTest.keyClick(w.table, Qt.Key.Key_Delete)
+        self.assertEqual([c.original for c in w.project.cues], ['Kagayaku sekai'])
+        w.undo()
+        self.assertEqual([c.original for c in w.project.cues], ['Kagayaku sekai', 'Otra'])
+
+    def test_delete_key_while_editing_a_cell_only_edits_text(self):
+        w = self.w
+        editor = self.edit_cell(0, 3)
+        editor.setText('abc')
+        editor.setCursorPosition(0)
+        QTest.keyClick(editor, Qt.Key.Key_Delete)
+        self.assertEqual(editor.text(), 'bc')
+        self.assertEqual(len(w.project.cues), 1)
 
 
 if __name__ == '__main__':

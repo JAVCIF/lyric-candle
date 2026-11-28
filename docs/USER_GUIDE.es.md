@@ -1,4 +1,4 @@
-# Lyric Candle — Beta 1.0.1
+# Lyric Candle — Beta 1.2.0
 
 Editor de escritorio para crear video lyrics con una o dos líneas, traducción, repintado, desvanecimiento y énfasis por sílabas. Proyecto independiente de Sonic Candle. Interfaz en español e inglés.
 
@@ -64,7 +64,7 @@ Distribuciones:
 - Con dos líneas también hay posiciones cruzadas (**izquierda arriba · derecha abajo** y **derecha arriba · izquierda abajo**) y **Centro · arriba / abajo**, que centra ambas líneas pero las deja separadas arriba y abajo. **Centro · principal arriba** las junta en el medio con la **Separación** elegida.
 - **Diseño → Zona de texto** define dónde se acomoda la letra: «Margen» aplica a los cuatro lados; Izquierda, Arriba, Derecha y Abajo lo cambian por lado; **Dibujar en la vista previa** permite arrastrar el rectángulo directamente (Esc cancela). Sirve para videos 4:3 o con franjas negras. **Usar todo el lienzo** vuelve al margen único. La línea punteada de **Guías** muestra la zona actual.
 
-La frase no se divide sola en renglones, pero puedes partirla: pulsa **Enter** dentro del recuadro Original o Traducción de la pestaña **Frase** y esa línea pasa a dos renglones en el video, alineados a su lado (la tabla y el campo de sílabas con `|` muestran el salto como ↵). El repintado simple recorre el primer renglón y luego el segundo; una marca de sílaba puede cruzar el salto. Si aun así no cabe, aparece un aviso: reduce su tamaño o repártela en frases distintas. Las guías de márgenes solo aparecen en el editor; no se exportan.
+La frase no se divide sola en renglones, pero puedes partirla: pulsa **Enter** dentro del recuadro Original o Traducción de la pestaña **Frase** y esa línea pasa a dos renglones en el video, alineados a su lado (la tabla y el campo de sílabas con `|` muestran el salto como ↵; en una celda de la tabla, **Shift+Enter** lo agrega). El repintado simple recorre el primer renglón y luego el segundo; una marca de sílaba puede cruzar el salto. Si aun así no cabe, aparece un aviso: reduce su tamaño o repártela en frases distintas. Las guías de márgenes solo aparecen en el editor; no se exportan.
 
 ### 3. Marcar tiempos escuchando
 
@@ -76,7 +76,7 @@ La frase no se divide sola en renglones, pero puedes partirla: pulsa **Enter** d
 
 Seleccionar una fila reinicia el marcado desde esa fila. «Marcar final» se aplica a la última iniciada en una secuencia de marcado; si seleccionaste otra fila, se aplica a la selección.
 
-Haz clic en la forma de onda para buscar. Arrastra cerca del borde de inicio/final de la frase seleccionada y suelta para aplicar el cambio. «Zoom frase» amplía esa región y mantiene fija la selección. Mientras está activo, Ctrl+M ajusta solo el inicio y Ctrl+F solo el final de esa frase, sin avanzar ni cerrar otras filas. El límite opuesto se conserva y las marcas/keyframes se reajustan. Desactívalo para el marcado secuencial. «Repetir frase» y «Bucle» facilitan escucharla varias veces. El botón junto a la velocidad, **F11** o un doble clic en la vista previa la abren en pantalla completa: **Espacio** reproduce o pausa y **Esc** vuelve al editor. Puedes bajar la reproducción a 0.5× o 0.75×; la exportación siempre sale a velocidad normal.
+Haz clic en la forma de onda para buscar. Arrastra cerca del borde de inicio/final de la frase seleccionada y suelta para aplicar el cambio. «Zoom frase» amplía esa región y mantiene fija la selección. Mientras está activo, Ctrl+M ajusta solo el inicio y Ctrl+F solo el final de esa frase, sin avanzar ni cerrar otras filas. El límite opuesto se conserva y las marcas/keyframes se reajustan. Desactívalo para el marcado secuencial. «Repetir frase» y «Bucle» facilitan escucharla varias veces. **Supr** en la tabla borra la frase seleccionada (Ctrl+Z la recupera). El botón junto a la velocidad, **F11** o un doble clic en la vista previa la abren en pantalla completa: **Espacio** reproduce o pausa y **Esc** vuelve al editor. Puedes bajar la reproducción a 0.5× o 0.75×; la exportación siempre sale a velocidad normal.
 
 **Qué frase cambia Ctrl+M**: siempre lo indica ▶ en la columna #, y cada marca se confirma en la barra de estado («Frase 3: inicio en 00:09.000.»). Fuera de una secuencia de marcado, Ctrl+M actúa sobre la fila seleccionada, también si la eligió «Vincular frase ↔ tiempo». Durante una secuencia continúa con la siguiente frase.
 

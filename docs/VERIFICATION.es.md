@@ -1,4 +1,8 @@
-# Verificación · 1.0.1-beta
+# Verificación · 1.2.0-beta
+
+## 1.2.0-beta
+
+16 pruebas nuevas llevan la suite a **223**: saltos de línea dentro de una frase (limpieza del texto, acomodo y alineación de renglones, repintado renglón por renglón, marcas de sílabas que cruzan el salto, recuadro de la frase, tabla y campo con `|`), Shift+Enter en una celda de la tabla y Supr en la tabla de frases (también mientras se edita una celda). Se ejecutaron junto con los módulos existentes afectados (render, keyframes, marcado, correcciones de la tabla, ProRes, zona de texto, posiciones, i18n) en Python 3.13 + PySide6 6.10.3. Pasan Ruff y la comprobación de enlaces de la documentación. La suite completa corre en CI en todas las parejas soportadas antes de publicar el release.
 
 ## 1.0.1-beta
 

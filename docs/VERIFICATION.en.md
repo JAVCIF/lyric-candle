@@ -1,6 +1,10 @@
-# Verification · 1.0.1-beta
+# Verification · 1.2.0-beta
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
+
+## 1.2.0-beta
+
+16 new tests bring the suite to **223**: line breaks inside a phrase (text clean-up, row layout and alignment, row-by-row repaint, syllable marks across a break, phrase box, table and `|` field), Shift+Enter in a table cell, and Delete in the phrase table (including while a cell is edited). They ran together with the affected existing modules (rendering, keyframes, marking, phrase table fixes, ProRes, text area, positions, i18n) on Python 3.13 + PySide6 6.10.3. Ruff and the documentation link check pass. The full suite runs in CI on every supported pair before the release is published.
 
 ## 1.0.1-beta
 

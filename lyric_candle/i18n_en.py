@@ -274,9 +274,11 @@ EN = {
         'Full-screen preview (F11 or double-click). Space plays or pauses; Esc returns.',
     'Pantalla completa': 'Full screen',
     'Enter dentro de un recuadro parte esa línea en dos renglones en el video, alineados a su lado. '
-    'En la tabla y al separar sílabas con | el salto se ve como ↵.':
+    'En la tabla el salto se ve como ↵ y se agrega con Shift+Enter; Supr borra la frase '
+    'seleccionada (Ctrl+Z la recupera).':
         'Enter inside a box splits that line into two rows in the video, aligned to its side. '
-        'In the table and when splitting syllables with | the break shows as ↵.',
+        'In the table the break shows as ↵ and Shift+Enter adds one; Delete removes the selected '
+        'phrase (Ctrl+Z brings it back).',
     'Espacio: reproducir / pausar · Esc: salir': 'Space: play / pause · Esc: exit',
     'Distancia vertical entre las dos líneas centradas.': 'Vertical distance between the two centered lines.',
     'Solo se usa con «Dos líneas» en «Centro · principal arriba». En las demás posiciones cada línea va pegada a su margen (arriba y abajo).':

@@ -46,6 +46,7 @@ from ..paths import app_settings, data_dir, is_portable
 from ..widgets import (
     BrandMark,
     ColorButton,
+    LineBreakDelegate,
     Preview,
     StepDoubleSpinBox,
     Waveform,
@@ -274,6 +275,13 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             self.table.setColumnWidth(c, width)
         for col in (3, 4):
             self.table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.Stretch)
+        self.text_delegate = LineBreakDelegate(self.table)  # Shift+Enter: line break in a text cell.
+        for col in (3, 4):
+            self.table.setItemDelegateForColumn(col, self.text_delegate)
+        # Supr deletes the selected phrase (undoable); not while a cell is being edited.
+        self.delete_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.table)
+        self.delete_shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+        self.delete_shortcut.activated.connect(self.delete_cue)
         self.table.itemChanged.connect(self.cue_cell_changed)
         self.table.itemSelectionChanged.connect(self.cue_selected)
         self.table.cellClicked.connect(self.cue_clicked)

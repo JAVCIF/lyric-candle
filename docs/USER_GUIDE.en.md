@@ -1,4 +1,4 @@
-# User guide · Lyric Candle 1.0.1-beta
+# User guide · Lyric Candle 1.2.0-beta
 
 [English](USER_GUIDE.en.md) · [Español](USER_GUIDE.es.md) · [Home](../README.md)
 
@@ -142,6 +142,8 @@ Export writes a temporary file and replaces the destination only on success. Can
 | Shortcut | Action |
 | --- | --- |
 | Space | Play/pause outside text editors and font search |
+| Shift+Enter in a phrase text cell | Line break (↵): that line becomes two rows in the video |
+| Delete in the phrase table | Delete the selected phrase (Ctrl+Z brings it back) |
 | F11 / double-click the preview | Full-screen preview (Space plays or pauses, Esc returns); also the button next to the speed |
 | Ctrl+M / Ctrl+F | Mark start and advance / mark end |
 | Ctrl+N / Ctrl+O | New / open project |

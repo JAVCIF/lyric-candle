@@ -68,7 +68,8 @@ class CueEditorMixin:
         layout.addWidget(button)
         layout.addWidget(self.help_label(tr('También puedes editar el texto en la tabla. Cambiar un texto elimina sus marcas de sílabas para evitar animar caracteres equivocados.')))
         layout.addWidget(self.help_label(tr('Enter dentro de un recuadro parte esa línea en dos renglones en el video, alineados a su lado. '
-                                            'En la tabla y al separar sílabas con | el salto se ve como ↵.')))
+                                            'En la tabla el salto se ve como ↵ y se agrega con Shift+Enter; Supr borra la frase '
+                                            'seleccionada (Ctrl+Z la recupera).')))
         self.overflow_label = QLabel('')
         self.overflow_label.setWordWrap(True)
         self.overflow_label.setStyleSheet('color:#ffcb88;')

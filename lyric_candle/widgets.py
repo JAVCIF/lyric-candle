@@ -24,16 +24,18 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFontComboBox,
     QLabel,
+    QLineEdit,
     QListView,
     QPushButton,
     QSpinBox,
+    QStyledItemDelegate,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from .i18n import tr
-from .model import MIN_TEXT_AREA, text_area, time_text
+from .model import BREAK_MARK, MIN_TEXT_AREA, text_area, time_text
 from .render import Renderer
 
 LOGO_PATH = Path(__file__).resolve().parent / 'assets' / 'logo.svg'
@@ -572,6 +574,18 @@ class Preview(QWidget):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+class LineBreakDelegate(QStyledItemDelegate):
+    """Phrase text cells: Shift+Enter types a line break (shown as ↵) instead of committing."""
+
+    def eventFilter(self, editor, event):
+        if (event.type() == QEvent.Type.KeyPress and isinstance(editor, QLineEdit)
+                and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+            editor.insert(f' {BREAK_MARK} ')
+            return True
+        return super().eventFilter(editor, event)
 
 
 class FullscreenView(QWidget):
