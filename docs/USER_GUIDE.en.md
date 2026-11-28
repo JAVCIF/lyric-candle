@@ -34,7 +34,7 @@ The importer preserves punctuation and symbols; it does not detect languages or 
 | One line | Top/bottom left, top/bottom right, center | Primary size |
 | Two lines | Left or right split between top/bottom; centered stack | Primary and secondary sizes |
 
-Choose which language is primary. In two-line mode it is above the secondary line. Left/right lines share their respective margin; centered lines share the same axis even when their lengths differ. Two lines can also be crossed (**left on top · right below**, **right on top · left below**) or use **Center · top / bottom**, which centres both lines but keeps them apart at the top and bottom. **Spacing** applies only to **Center · main on top**, which stacks them in the middle. Text is not automatically wrapped: split an overlong phrase, edit it or reduce its size when the margin warning appears.
+Choose which language is primary. In two-line mode it is above the secondary line. Left/right lines share their respective margin; centered lines share the same axis even when their lengths differ. Two lines can also be crossed (**left on top · right below**, **right on top · left below**) or use **Center · top / bottom**, which centres both lines but keeps them apart at the top and bottom. **Spacing** applies only to **Center · main on top**, which stacks them in the middle. Text is not wrapped automatically, but you can break it: press **Enter** inside the Original or Translation box of the **Line** tab and that line becomes two rows in the video, aligned to its side (the table and the `|` syllable field show the break as ↵). The plain repaint sweeps the first row, then the second; a syllable mark may cross the break. Otherwise split an overlong phrase or reduce its size when the margin warning appears.
 
 **Design → Text area** sets where the lyrics are laid out: **Margin** applies to all four sides; Left, Top, Right and Bottom change one side; **Draw on the preview** lets you drag the rectangle directly (Esc cancels). Useful for 4:3 or letterboxed videos. **Use the whole canvas** goes back to a single margin. The dashed **Guides** line shows the current area.
 
@@ -166,7 +166,7 @@ Installed mode stores settings/recovery/logs in the user's application data loca
 | Media missing after moving a project | Relink the file offered on open and save again. |
 | Unexpected glyphs or different text width | Install the same font and ensure it includes the required characters. |
 | A new text edit is absent from preview | Apply it in the Line tab; a saved draft is deliberately separate from applied text. |
-| Lyrics exceed margins | Reduce size/margin, edit the phrase, or divide it into separate phrases. |
+| Lyrics exceed margins | Press Enter in the phrase text to break it into two rows, reduce size/margin, or divide it into separate phrases. |
 | Playback/codec problem | Read the media error in the status bar and try a common codec; export and playback use different decoding paths. |
 | Startup error | Inspect `Lyric-Candle-startup-error.log` in your user folder. Runtime errors use `app.log` in the data folder. |
 

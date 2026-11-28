@@ -64,7 +64,7 @@ Distribuciones:
 - Con dos líneas también hay posiciones cruzadas (**izquierda arriba · derecha abajo** y **derecha arriba · izquierda abajo**) y **Centro · arriba / abajo**, que centra ambas líneas pero las deja separadas arriba y abajo. **Centro · principal arriba** las junta en el medio con la **Separación** elegida.
 - **Diseño → Zona de texto** define dónde se acomoda la letra: «Margen» aplica a los cuatro lados; Izquierda, Arriba, Derecha y Abajo lo cambian por lado; **Dibujar en la vista previa** permite arrastrar el rectángulo directamente (Esc cancela). Sirve para videos 4:3 o con franjas negras. **Usar todo el lienzo** vuelve al margen único. La línea punteada de **Guías** muestra la zona actual.
 
-La frase nunca se divide automáticamente en renglones. Si no cabe, aparece un aviso. Reduce su tamaño o repártela en frases distintas. Las guías de márgenes solo aparecen en el editor; no se exportan.
+La frase no se divide sola en renglones, pero puedes partirla: pulsa **Enter** dentro del recuadro Original o Traducción de la pestaña **Frase** y esa línea pasa a dos renglones en el video, alineados a su lado (la tabla y el campo de sílabas con `|` muestran el salto como ↵). El repintado simple recorre el primer renglón y luego el segundo; una marca de sílaba puede cruzar el salto. Si aun así no cabe, aparece un aviso: reduce su tamaño o repártela en frases distintas. Las guías de márgenes solo aparecen en el editor; no se exportan.
 
 ### 3. Marcar tiempos escuchando
 

@@ -15,7 +15,17 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import tr
-from ..model import Cue, clamp_cue, parse_time, retime_cue, retime_keyframes, time_text
+from ..model import (
+    Cue,
+    clamp_cue,
+    clean_lines,
+    parse_time,
+    read_breaks,
+    retime_cue,
+    retime_keyframes,
+    show_breaks,
+    time_text,
+)
 
 
 class CueEditorMixin:
@@ -57,6 +67,8 @@ class CueEditorMixin:
         button.clicked.connect(self.apply_text)
         layout.addWidget(button)
         layout.addWidget(self.help_label(tr('También puedes editar el texto en la tabla. Cambiar un texto elimina sus marcas de sílabas para evitar animar caracteres equivocados.')))
+        layout.addWidget(self.help_label(tr('Enter dentro de un recuadro parte esa línea en dos renglones en el video, alineados a su lado. '
+                                            'En la tabla y al separar sílabas con | el salto se ve como ↵.')))
         self.overflow_label = QLabel('')
         self.overflow_label.setWordWrap(True)
         self.overflow_label.setStyleSheet('color:#ffcb88;')
@@ -71,7 +83,8 @@ class CueEditorMixin:
         try:
             self.table.setRowCount(len(self.project.cues))
             for i, cue in enumerate(self.project.cues):
-                values = [str(i+1), time_text(cue.start), time_text(cue.end), cue.original, cue.translation]
+                values = [str(i+1), time_text(cue.start), time_text(cue.end), show_breaks(cue.original),
+                          show_breaks(cue.translation)]
                 for col, text in enumerate(values):
                     item = QTableWidgetItem(text)
                     if col == 0:
@@ -224,13 +237,14 @@ class CueEditorMixin:
                 retime_cue(cue, previous_duration)
             else:
                 track = 'original' if col == 3 else 'translation'
-                if item.text() == getattr(cue, track):
+                value = read_breaks(item.text())  # ↵ in the table is a line break.
+                if value == getattr(cue, track):
                     return
                 if not self.confirm_clear_spans(cue, track):
                     self.refresh_table()
                     return
                 self.record()
-                setattr(cue, track, item.text().replace('\n', ' '))
+                setattr(cue, track, value)
                 cue.spans(track).clear()
             self.changed(tables=True, panels=True)
         except ValueError as exc:
@@ -252,7 +266,7 @@ class CueEditorMixin:
         # (for example, non-breaking spaces), and that alone must not look like a change.
         pending = self.pending_text() if self._text_uid == cue.uid else {}
         for track, text in pending.items():
-            value = text.replace('\n', ' ')
+            value = clean_lines(text)  # Enter starts a second line in the video.
             if value != getattr(cue, track):
                 if not self.confirm_clear_spans(cue, track):
                     return

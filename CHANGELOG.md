@@ -2,6 +2,12 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
+## Unreleased
+
+**English:** line breaks inside a phrase. Press Enter in the Original or Translation box and that line becomes two (or more) rows in the video, aligned to its side, so a long Spanish or Japanese line no longer needs a separate phrase. The plain repaint sweeps row after row, syllable marks may cross the break, and the margin warning measures the widest row and the whole block. The phrase table and the `|` syllable field show the break as ↵ (type ↵ there to add one).
+
+**Español:** saltos de línea dentro de una frase. Pulsa Enter en el recuadro Original o Traducción y esa línea pasa a dos (o más) renglones en el video, alineados a su lado, así una línea larga en español o japonés ya no necesita una frase aparte. El repintado simple recorre renglón tras renglón, las marcas de sílabas pueden cruzar el salto y el aviso de márgenes mide el renglón más ancho y el bloque completo. La tabla de frases y el campo de sílabas con `|` muestran el salto como ↵ (escribe ↵ ahí para agregar uno).
+
 ## 1.0.1-beta — 2026-10-31
 
 **English:** rectangular text area. Design → Text area sets the margin of each side, or **Draw on the preview** lets you drag the rectangle the lyrics are laid out in (Esc cancels; **Use the whole canvas** resets it). Alignment, centring and the margin warning follow that area, which also checks the lines fit in its height. New two-line positions: left on top · right below, right on top · left below, and Center · top / bottom (both lines centred but kept at the top and bottom of the area). Full-screen preview: the button next to the speed, F11 or a double click; Space plays or pauses and Esc returns. Projects from 1.0.0 open unchanged. Numeric fields place their text box themselves: with Qt 6.12 it collapsed to 1 px and the numbers disappeared. The app also always uses Qt's Fusion style with its own dark palette, so Windows 11's native style no longer colours selections with the system accent.

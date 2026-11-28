@@ -27,10 +27,12 @@ from PySide6.QtWidgets import (
 
 from ..i18n import tr
 from ..model import (
+    BREAK_MARK,
     add_span,
     animation_to_elapsed,
     parse_time,
     propose_spans,
+    show_breaks,
     snap_spans_to_audio,
     split_spans,
     time_text,
@@ -115,7 +117,7 @@ class SyllableMixin:
             track = self.track.currentData() or 'original'
             text = getattr(cue, track) if cue else ''
             self.span_text.setPlainText(text)
-            self.split_edit.setText(text)
+            self.split_edit.setText(show_breaks(text, spaced=False))
             spans = cue.spans(track) if cue else []
             self.span_table.setRowCount(len(spans))
             for row, span in enumerate(spans):
@@ -123,7 +125,7 @@ class SyllableMixin:
                 item.setFlags((item.flags() | Qt.ItemFlag.ItemIsUserCheckable) & ~Qt.ItemFlag.ItemIsEditable)
                 item.setCheckState(Qt.CheckState.Checked if span.enabled else Qt.CheckState.Unchecked)
                 self.span_table.setItem(row, 0, item)
-                values = [text[span.begin:span.end], f'{span.start:.3f}', f'{span.finish:.3f}', span.color,
+                values = [show_breaks(text[span.begin:span.end], spaced=False), f'{span.start:.3f}', f'{span.finish:.3f}', span.color,
                           '' if span.lift is None else str(span.lift), '' if span.scale is None else str(span.scale)]
                 for col, value in enumerate(values, 1):
                     item = QTableWidgetItem(value)
@@ -196,7 +198,7 @@ class SyllableMixin:
         cue = self.selected_cue()
         if not cue:
             return
-        marked = self.split_edit.text()
+        marked = self.split_edit.text().replace(BREAK_MARK, '\n')  # ↵ stands for a line break.
         track = self.track.currentData()
         if marked.replace('|', '') != getattr(cue, track):
             self.statusBar().showMessage(tr('Conserva exactamente el texto y los espacios; agrega únicamente |.'), 8000)

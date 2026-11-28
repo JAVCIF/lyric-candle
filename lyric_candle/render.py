@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
+from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -19,8 +20,36 @@ from PySide6.QtGui import (
 from .model import Project, animation_clock, animation_progress, text_area
 
 
+class Run(NamedTuple):
+    x: float            # Left edge inside the track block (row alignment included).
+    advance: float
+    span_index: int     # -1 when the text is not inside a syllable mark.
+    path: QPainterPath  # Already placed at (x, row baseline).
+    row: int
+    span_before: float  # Width of the same mark on earlier rows (a mark may cross a line break).
+
+
+class Row(NamedTuple):
+    x: float            # Left edge of the row inside the block.
+    y: float            # Baseline, relative to the first row's baseline.
+    width: float
+    before: float       # Width of the earlier rows: the plain repaint sweeps row after row.
+
+
+class Geometry(NamedTuple):
+    width: float        # Widest row.
+    ascent: float       # Above the first baseline.
+    descent: float      # Below the first baseline, through the last row.
+    runs: tuple
+    rows: tuple
+    span_widths: dict   # Total width of each mark across rows.
+    line_descent: float
+
+
 @lru_cache(maxsize=1200)
-def geometry(text, family, pixels, marked_ranges):
+def geometry(text, family, pixels, marked_ranges, align='left'):
+    """Layout of one track. A line break (\n) starts another row; rows are aligned to the
+    track's side (left, right or center) so a two-row phrase keeps its anchor."""
     font = QFont(family)
     font.setPixelSize(pixels)
     font.setWeight(QFont.Weight.DemiBold)
@@ -36,16 +65,41 @@ def geometry(text, family, pixels, marked_ranges):
         pos = end
     if pos < len(text):
         parts.append((pos, len(text), -1))
-    runs = []
-    x = 0.0
-    for begin, end, span_index in parts:
-        fragment = text[begin:end]
-        advance = fm.horizontalAdvance(fragment)
-        path = QPainterPath()
-        path.addText(QPointF(x, 0), font, fragment)
-        runs.append((x, advance, span_index, path))
-        x += advance
-    return x, fm.ascent(), fm.descent(), runs
+    rows = [[]]
+    for begin, end, span_index in parts:  # Cut every part at the line breaks it contains.
+        pos = begin
+        while pos < end:
+            brk = text.find('\n', pos, end)
+            if brk == -1:
+                rows[-1].append((pos, end, span_index))
+                break
+            if brk > pos:
+                rows[-1].append((pos, brk, span_index))
+            rows.append([])
+            pos = brk + 1
+    widths = [sum(fm.horizontalAdvance(text[b:e]) for b, e, _ in row) for row in rows]
+    width = max(widths)
+    spacing = fm.lineSpacing()
+    runs, row_info, span_widths = [], [], {}
+    before = 0.0
+    for r, (row, row_width) in enumerate(zip(rows, widths)):
+        left = 0.0 if align == 'left' else width - row_width if align == 'right' else (width - row_width) / 2
+        y = r * spacing
+        row_info.append(Row(left, y, row_width, before))
+        before += row_width
+        x = left
+        for begin, end, span_index in row:
+            fragment = text[begin:end]
+            advance = fm.horizontalAdvance(fragment)
+            path = QPainterPath()
+            path.addText(QPointF(x, y), font, fragment)
+            span_before = span_widths.get(span_index, 0.0)
+            runs.append(Run(x, advance, span_index, path, r, span_before))
+            if span_index >= 0:
+                span_widths[span_index] = span_before + advance
+            x += advance
+    return Geometry(width, fm.ascent(), fm.descent() + (len(rows) - 1) * spacing, tuple(runs), tuple(row_info),
+                    span_widths, fm.descent())
 
 
 def clamp(value, low=0.0, high=1.0):
@@ -147,10 +201,10 @@ class Renderer:
         if s.layout == 'two':
             tracks.append('translation' if s.primary == 'original' else 'original')
         result = []
-        for i, track in enumerate(tracks):
+        for i, (track, side) in enumerate(zip(tracks, line_sides(s.position))):
             spans = cue.spans(track)
             g = geometry(getattr(cue, track), s.font, s.size if i == 0 else s.secondary_size,
-                         tuple((span.begin, span.end) for span in spans))
+                         tuple((span.begin, span.end) for span in spans), side)
             result.append((track, spans, g))
         positions = line_positions(s, [a[2][0] for a in result], [a[2][1] for a in result],
                                    [a[2][2] for a in result])
@@ -176,11 +230,14 @@ class Renderer:
         emphasis_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'emphasis') else elapsed
         repaint = s.mode == 'repaint' or (s.mode == 'advanced' and s.repaint)
         for (_, spans, g), (x, y) in zip(result, positions):
-            width, ascent, descent, runs = g
+            ascent, line_descent = g.ascent, g.line_descent
+            swept = sum(row.width for row in g.rows) * progress  # Plain repaint: row after row.
             p.save()
             p.translate(x, y)
             p.setOpacity(opacity)
-            for run_x, run_width, span_index, path in runs:
+            for run in g.runs:
+                run_x, run_width, span_index, path = run.x, run.advance, run.span_index, run.path
+                row = g.rows[run.row]
                 span = spans[span_index] if span_index >= 0 else None
                 active = bool(s.mode == 'advanced' and span and span.enabled and span.start <= emphasis_time < span.finish)
                 fill = QColor(s.fill)
@@ -192,9 +249,9 @@ class Renderer:
                     scale_to = span.scale if span.scale is not None else s.scale
                     scale = 1 + (scale_to - 1) * envelope
                     center = run_x + run_width / 2
-                    p.translate(center, -lift * envelope)
+                    p.translate(center, row.y - lift * envelope)  # Scale around this row's baseline.
                     p.scale(scale, scale)
-                    p.translate(-center, 0)
+                    p.translate(-center, -row.y)
                     fill = QColor(span.color or s.effect_color)
                 pen = QPen(QColor(s.outline), s.outline_width,
                            Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
@@ -204,17 +261,18 @@ class Renderer:
                 p.drawPath(path)
                 if repaint and not active:
                     if s.mode == 'advanced' and span and span.enabled:
-                        # Repaint follows the configured clock independently of emphasis.
+                        # Repaint follows the configured clock independently of emphasis. A mark split
+                        # by a line break sweeps its first part, then the rest.
                         paint_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'paint') else elapsed
                         local = clamp((paint_time - span.start) / max(0.001, span.finish - span.start))
-                        boundary = run_x + local * run_width
+                        boundary = run_x + local * g.span_widths[span_index] - run.span_before
                     else:
-                        boundary = width * progress
+                        boundary = row.x + swept - row.before
                     # Clip the entire fill path, not the outline; completed runs include overhang.
                     clip_right = boundary if boundary < run_x + run_width else run_x + run_width + 20
                     p.save()
-                    p.setClipRect(QRectF(run_x - 20, -ascent - 30,
-                                        max(0, clip_right - run_x + 20), ascent + descent + 60))
+                    p.setClipRect(QRectF(run_x - 20, row.y - ascent - 30,
+                                        max(0, clip_right - run_x + 20), ascent + line_descent + 60))
                     if boundary <= run_x:
                         p.setClipRect(QRectF(0, 0, 0, 0))
                     p.setPen(Qt.PenStyle.NoPen)

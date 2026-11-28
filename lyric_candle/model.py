@@ -277,6 +277,29 @@ def retime_keyframes(cue: Cue, old_start: float, old_end: float):
         point.time = cue.paint_start+(point.time-old_start)*(new_end-cue.paint_start)/max(.001, old_end-old_start)
 
 
+BREAK_MARK = '↵'  # How a line break looks in single-line fields (phrase table, | splitting).
+
+
+def clean_lines(text: str) -> str:
+    """Phrase text as stored. A line break (\\n) is kept: it splits the line in the video. Blank
+    lines and ordinary spaces around breaks go; text without breaks is returned untouched
+    (U+00A0 and every other character survive)."""
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    if '\n' not in text:
+        return text
+    return '\n'.join(line for line in (part.strip(' \t') for part in text.split('\n')) if line)
+
+
+def show_breaks(text: str, spaced=True) -> str:
+    """Single-line form of a phrase text: ↵ marks each line break."""
+    return text.replace('\n', f' {BREAK_MARK} ' if spaced else BREAK_MARK)
+
+
+def read_breaks(text: str) -> str:
+    """Inverse of show_breaks for text typed in a single-line field."""
+    return clean_lines(text.replace(BREAK_MARK, '\n'))
+
+
 def add_span(cue: Cue, track: str, begin: int, end: int) -> Span:
     if not 0 <= begin < end <= len(getattr(cue, track)):
         raise ValueError(tr('Selecciona uno o más caracteres completos.'))
