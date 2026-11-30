@@ -1,4 +1,8 @@
-# Verificación · 1.2.0-beta
+# Verificación · 1.3.0-beta
+
+## 1.3.0-beta
+
+15 pruebas nuevas llevan la suite a **238**: importar después de la última frase (sincronizadas, provisionales y desordenadas, sin tiempo restante, deshacer), el diálogo de color con su propia paleta, «marcar inicio y avanzar» cortando la frase anterior (pasada interrumpida, frase seguida, resincronizar frases ya cronometradas, fila elegida a mano, una frase anterior que empieza después, la última frase) y el clic directo en la línea de tiempo. Se ejecutaron junto con los módulos existentes afectados (marcado, destino de Ctrl+M, zoom de frase, seguimiento vinculado, botones de paso, reproducción, render, saltos de línea, i18n) en Python 3.13 + PySide6 6.10.3. Pasan Ruff y la comprobación de enlaces de la documentación. La suite completa corre en CI en todas las parejas soportadas antes de publicar el release.
 
 ## 1.2.0-beta
 

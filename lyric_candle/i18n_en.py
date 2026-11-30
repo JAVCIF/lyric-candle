@@ -116,6 +116,19 @@ EN = {
     'Traducción: una frase por renglón (opcional)': 'Translation: one line per row (optional)',
     'Dos columnas': 'Two columns',
     'Reemplazar todas las frases actuales': 'Replace all current lines',
+    'Desmarcado: las frases nuevas se agregan después de la última, empezando justo '
+    'donde termina la última frase sincronizada.':
+        'Unchecked: the new lines are added after the last one, starting right where the last '
+        'synced line ends.',
+    'No queda tiempo después de la última frase sincronizada para {0} frase(s). '
+    'Amplía la duración, corrige esa frase o usa «Reemplazar».':
+        'There is no time left after the last synced line for {0} line(s). '
+        'Extend the duration, fix that line or use "Replace".',
+    'No se pudo importar': 'Could not import',
+    'Es la última frase y ya está sonando: usa «Marcar final» para cerrarla.':
+        'This is the last line and it is already playing: use "Mark end" to close it.',
+    'La frase anterior empieza después de este punto: retrocede o vuelve a marcarla.':
+        'The previous line starts after this point: go back or mark it again.',
     'Importar parejas': 'Import pairs',
     'Abrir letra UTF-8': 'Open UTF-8 lyrics',
     'Texto (*.txt);;Todos los archivos (*)': 'Text (*.txt);;All files (*)',

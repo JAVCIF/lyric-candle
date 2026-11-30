@@ -27,8 +27,11 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListView,
     QPushButton,
+    QSlider,
     QSpinBox,
+    QStyle,
     QStyledItemDelegate,
+    QStyleOptionSlider,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -286,6 +289,25 @@ class StepDoubleSpinBox(_ExplicitStepButtons, QDoubleSpinBox):
         self._setup_steps()
 
 
+class SeekSlider(QSlider):
+    """Timeline slider: a click anywhere jumps right there (and can keep dragging), instead of
+    stepping a page towards the click."""
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            option = QStyleOptionSlider()
+            self.initStyleOption(option)
+            style = self.style()
+            groove = style.subControlRect(QStyle.ComplexControl.CC_Slider, option, QStyle.SubControl.SC_SliderGroove, self)
+            handle = style.subControlRect(QStyle.ComplexControl.CC_Slider, option, QStyle.SubControl.SC_SliderHandle, self)
+            point = event.position().toPoint()
+            if not handle.contains(point):
+                span = max(1, groove.width() - handle.width())
+                x = round(point.x() - groove.x() - handle.width() / 2)
+                self.setValue(QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), x, span, option.upsideDown))
+        super().mousePressEvent(event)  # The handle is now under the cursor: dragging continues.
+
+
 class ColorButton(QPushButton):
     changed = Signal(str)
 
@@ -301,10 +323,13 @@ class ColorButton(QPushButton):
         self.setText(value.upper())
         c = QColor(value)
         fg = '#111827' if c.lightnessF() > 0.55 else '#ffffff'
-        self.setStyleSheet(f'background:{value}; color:{fg}; border:1px solid #61728d; padding:5px; border-radius:5px;')
+        # A selector, so the colour stays on the button: a bare declaration would cascade into the
+        # colour dialog (its child) and tint the whole dialog.
+        self.setStyleSheet(f'ColorButton {{ background:{value}; color:{fg}; border:1px solid #61728d; '
+                           f'padding:5px; border-radius:5px; }}')
 
     def choose(self):
-        c = QColorDialog.getColor(QColor(self.color), self, tr('Elegir color'))
+        c = QColorDialog.getColor(QColor(self.color), self.window(), tr('Elegir color'))
         if c.isValid():
             self.set_color(c.name())
             self.changed.emit(c.name())

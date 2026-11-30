@@ -37,7 +37,7 @@ Revisa las parejas en la vista previa; los tiempos iniciales son provisionales.<
 <h2>2 · Marcar tiempos escuchando</h2>
 <ol>
 <li>Selecciona la primera frase y reproduce desde un poco antes (<kbd>Espacio</kbd>).</li>
-<li>Pulsa <kbd>Ctrl+M</kbd> cuando empiece cada frase: marca su inicio y cierra la anterior.</li>
+<li>Pulsa <kbd>Ctrl+M</kbd> cuando empiece cada frase: marca su inicio justo ahí y cierra la anterior en ese punto, aunque su bloque se alargara más.</li>
 <li>Después de la última, pulsa <kbd>Ctrl+F</kbd> cuando termine de cantarse.</li>
 <li>Corrige en la tabla (segundos o <code>mm:ss.mmm</code>) o arrastrando los bordes en la forma de onda.</li>
 </ol>
@@ -138,7 +138,7 @@ Check the pairs in the preview; the first timings are provisional.</li>
 <h2>2 · Timing by ear</h2>
 <ol>
 <li>Select the first line and play from a little earlier (<kbd>Space</kbd>).</li>
-<li>Press <kbd>Ctrl+M</kbd> when each line starts: it marks its start and closes the previous one.</li>
+<li>Press <kbd>Ctrl+M</kbd> when each line starts: it marks its start right there and closes the previous one at that point, even if its block ran longer.</li>
 <li>After the last line, press <kbd>Ctrl+F</kbd> when it stops being sung.</li>
 <li>Fix times in the table (seconds or <code>mm:ss.mmm</code>) or drag the edges on the waveform.</li>
 </ol>

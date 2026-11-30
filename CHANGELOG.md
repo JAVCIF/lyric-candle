@@ -2,6 +2,12 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
+## 1.3.0-beta — 2026-11-29
+
+**English:** «Mark start and advance» is the smooth path: whenever Ctrl+M starts a line, the previous line is cut at that exact point if its block ran past it (imported lengths in long songs, an interrupted sequence), instead of overlapping. With Link line ↔ time, Ctrl+M inside the line you just started now starts the next one instead of moving that line later; lines timed earlier are still marked again, so re-sync passes keep working, and a row picked by hand counts for one mark. Importing without «Replace» adds the new lines after the last one, starting where the last synced line ends (trailing provisional lines are spread again with them). The colour picker no longer takes the chosen colour as its background. A click on the playback timeline jumps exactly there.
+
+**Español:** «Marcar inicio y avanzar» es el camino fluido: cada vez que Ctrl+M inicia una frase, la anterior se corta en ese punto exacto si su bloque se pasaba (duraciones importadas en canciones largas, una secuencia interrumpida), en vez de encimarse. Con Vincular frase ↔ tiempo, Ctrl+M dentro de la frase que acabas de iniciar ahora inicia la siguiente en lugar de recorrerla; las frases sincronizadas antes se siguen volviendo a marcar, así que resincronizar sigue funcionando, y una fila elegida a mano cuenta para una marca. Importar sin «Reemplazar» agrega las frases nuevas después de la última, empezando donde termina la última frase sincronizada (las provisionales del final se reparten de nuevo con ellas). El selector de color ya no se pinta del color elegido. Un clic en la línea de tiempo del reproductor salta exactamente ahí.
+
 ## 1.2.0-beta — 2026-11-28
 
 **English:** line breaks inside a phrase. Press Enter in the Original or Translation box and that line becomes two (or more) rows in the video, aligned to its side, so a long Spanish or Japanese line no longer needs a separate phrase. The plain repaint sweeps row after row, syllable marks may cross the break, and the margin warning measures the widest row and the whole block. The phrase table and the `|` syllable field show the break as ↵; Shift+Enter adds one while editing a table cell. Delete in the phrase table removes the selected phrase (undoable).

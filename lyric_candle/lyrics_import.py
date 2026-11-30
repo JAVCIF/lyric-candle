@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from .i18n import tr
-from .model import Cue
+from .model import Cue, retime_cue
 
 
 def parse_alternating(text: str) -> list[tuple[str, str]]:
@@ -54,3 +54,30 @@ def uniform_cues(pairs: list[tuple[str, str]], duration: float) -> list[Cue]:
         raise ValueError(tr('Amplía la duración del proyecto: hay demasiadas frases para ese intervalo.'))
     return [Cue(start=i*step, end=(i+1)*step, original=x, translation=y, timed=False)
             for i, (x, y) in enumerate(pairs)]
+
+
+def append_cues(existing: list[Cue], pairs: list[tuple[str, str]], duration: float) -> list[Cue]:
+    """Add imported phrases after the last line instead of mixing them into the song.
+
+    They start where the last *timed* phrase ends, so they fit right after what is already synced.
+    Provisional phrases at the end of the list (placeholders from an earlier import) are spread
+    again together with the new ones over the time that is left, in their order."""
+    if not pairs:
+        raise ValueError(tr('Falta la letra o la duración del proyecto.'))
+    ordered = sorted(existing, key=lambda cue: cue.start)
+    keep = len(ordered)
+    while keep and not ordered[keep - 1].timed:
+        keep -= 1
+    anchor = ordered[keep - 1].end if keep else 0.0
+    spread = ordered[keep:] + [Cue(original=x, translation=y, timed=False) for x, y in pairs]
+    step = (duration - anchor) / len(spread) if math.isfinite(duration) else 0
+    if step < .05:
+        raise ValueError(tr('No queda tiempo después de la última frase sincronizada para {0} frase(s). '
+                            'Amplía la duración, corrige esa frase o usa «Reemplazar».').format(len(spread)))
+    earlier = len(ordered) - keep  # Provisional phrases already in the project come first.
+    for i, cue in enumerate(spread):
+        before = cue.duration
+        cue.start, cue.end = anchor + i * step, anchor + (i + 1) * step
+        if i < earlier:
+            retime_cue(cue, before)  # They keep their relative anchors.
+    return ordered[:keep] + spread

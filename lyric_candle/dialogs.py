@@ -30,6 +30,7 @@ class ImportDialog(QDialog):
         self.resize(900, 740)
         self.duration = duration
         self.cues = []
+        self.imported_pairs = []
         layout = QVBoxLayout(self)
         label = QLabel(tr('Carga tu letra y revisa las parejas antes de importar. '
                        'Los tiempos se repartirán de forma provisional; después márcalos escuchando el audio.'))
@@ -78,6 +79,8 @@ class ImportDialog(QDialog):
         layout.addWidget(self.preview, 1)
         self.replace = QCheckBox(tr('Reemplazar todas las frases actuales'))
         self.replace.setChecked(True)
+        self.replace.setToolTip(tr('Desmarcado: las frases nuevas se agregan después de la última, empezando justo '
+                                   'donde termina la última frase sincronizada.'))
         layout.addWidget(self.replace)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr('Importar parejas'))
@@ -125,7 +128,8 @@ class ImportDialog(QDialog):
 
     def make_cues(self):
         try:
-            self.cues = uniform_cues(self.pairs(), self.duration)
+            self.imported_pairs = self.pairs()
+            self.cues = uniform_cues(self.imported_pairs, self.duration)
         except ValueError as exc:
             QMessageBox.warning(self, tr('Revisa la letra'), str(exc))
             return

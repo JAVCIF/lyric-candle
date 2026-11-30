@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QSlider,
     QSplitter,
     QTableWidget,
     QTabWidget,
@@ -48,6 +47,7 @@ from ..widgets import (
     ColorButton,
     LineBreakDelegate,
     Preview,
+    SeekSlider,
     StepDoubleSpinBox,
     Waveform,
     transport_icon,
@@ -105,6 +105,8 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self._shown_target = None
         self._sequence_done = False  # The last phrase was started and closed: no target until a row is picked.
         self._pinned_uid = None  # Provisional phrase picked by hand; automatic following keeps it.
+        self._hand_uid = None  # Row picked by hand: Ctrl+M re-marks it even while it plays.
+        self._started_uid = None  # Phrase the last Ctrl+M started.
         self.last_marked = -1
         self.virtual_playing = False
         self.virtual_clock = QElapsedTimer()
@@ -203,7 +205,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         transport.addWidget(self.play_button)
         self.time_label = QLabel('00:00.000 / 00:12.000')
         transport.addWidget(self.time_label)
-        self.seek_slider = QSlider(Qt.Orientation.Horizontal)
+        self.seek_slider = SeekSlider(Qt.Orientation.Horizontal)
         self.seek_slider.setRange(0, 12000)
         self.seek_slider.valueChanged.connect(lambda v: self.seek(v / 1000))
         transport.addWidget(self.seek_slider, 1)

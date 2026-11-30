@@ -1,4 +1,4 @@
-# Lyric Candle — Beta 1.2.0
+# Lyric Candle — Beta 1.3.0
 
 Editor de escritorio para crear video lyrics con una o dos líneas, traducción, repintado, desvanecimiento y énfasis por sílabas. Proyecto independiente de Sonic Candle. Interfaz en español e inglés.
 
@@ -52,7 +52,7 @@ Pulsa **Importar letra**. Ahora hay dos formatos, ambos con vista previa antes d
 - **TXT alternado** (opción inicial): abre tu archivo completo o pégalo. Cada bloque contiene original, traducción y una línea vacía. También se aceptan parejas consecutivas sin separadores. El importador conserva símbolos y puntuación; no adivina el idioma. Si un bloque queda incompleto o tiene más de dos renglones, detiene la importación e indica dónde revisarlo para evitar correr todas las parejas siguientes.
 - **Dos columnas**: pega una frase por renglón en cada columna, o abre dos TXT UTF-8 separados. Ambas columnas deben tener la misma cantidad de renglones; puedes dejar vacía toda la traducción. Usa este formato si algunas frases no tienen traducción.
 
-La vista previa muestra las parejas y su cantidad. Confirma con **Importar parejas**. Los tiempos siguen siendo provisionales hasta sincronizar con el audio.
+La vista previa muestra las parejas y su cantidad. Confirma con **Importar parejas**. Los tiempos siguen siendo provisionales hasta sincronizar con el audio. Si desmarcas **Reemplazar todas las frases actuales**, las frases nuevas se agregan después de la última: empiezan justo donde termina la última frase sincronizada, y las provisionales que hubiera al final se reparten de nuevo junto con ellas en el tiempo que queda.
 
 La importación propone intervalos iguales a lo largo del proyecto. Son un punto de partida. También puedes agregar, duplicar y eliminar frases desde la tabla. Importar sin reemplazar conserva las frases anteriores y agrega otras con sus intervalos estimados; revisa los posibles solapamientos.
 
@@ -78,7 +78,7 @@ Seleccionar una fila reinicia el marcado desde esa fila. «Marcar final» se apl
 
 Haz clic en la forma de onda para buscar. Arrastra cerca del borde de inicio/final de la frase seleccionada y suelta para aplicar el cambio. «Zoom frase» amplía esa región y mantiene fija la selección. Mientras está activo, Ctrl+M ajusta solo el inicio y Ctrl+F solo el final de esa frase, sin avanzar ni cerrar otras filas. El límite opuesto se conserva y las marcas/keyframes se reajustan. Desactívalo para el marcado secuencial. «Repetir frase» y «Bucle» facilitan escucharla varias veces. **Supr** en la tabla borra la frase seleccionada (Ctrl+Z la recupera). El botón junto a la velocidad, **F11** o un doble clic en la vista previa la abren en pantalla completa: **Espacio** reproduce o pausa y **Esc** vuelve al editor. Puedes bajar la reproducción a 0.5× o 0.75×; la exportación siempre sale a velocidad normal.
 
-**Qué frase cambia Ctrl+M**: siempre lo indica ▶ en la columna #, y cada marca se confirma en la barra de estado («Frase 3: inicio en 00:09.000.»). Fuera de una secuencia de marcado, Ctrl+M actúa sobre la fila seleccionada, también si la eligió «Vincular frase ↔ tiempo». Durante una secuencia continúa con la siguiente frase.
+**Qué frase cambia Ctrl+M**: siempre lo indica ▶ en la columna #, y cada marca se confirma en la barra de estado («Frase 3: inicio en 00:09.000.»). Fuera de una secuencia de marcado, Ctrl+M actúa sobre la fila seleccionada, también si la eligió «Vincular frase ↔ tiempo»; la excepción es la frase que acabas de iniciar con Ctrl+M y que ya está sonando: entonces Ctrl+M inicia la siguiente. Durante una secuencia continúa con la siguiente frase. Siempre que Ctrl+M inicia una frase, la anterior que se pasara de ese punto (por ejemplo, por su duración importada) se corta justo ahí, sin encimarse.
 
 **Tiempos provisionales.** La letra importada y las frases nuevas empiezan con tiempos de relleno: en la tabla se ven atenuados y en cursiva, y en la onda con bordes discontinuos. «Vincular frase ↔ tiempo» los ignora: en la primera pasada la selección no salta a frases que todavía no se cantan, y elegir esas filas no mueve el cabezal. Marcar o editar su inicio o final las confirma. Los proyectos de versiones anteriores cuentan como ya sincronizados.
 

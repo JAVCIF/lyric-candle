@@ -13,7 +13,10 @@ class MarkingMixin:
 
         Zoom: the selected row. During a Ctrl+M sequence: the next phrase (mark_index).
         After the last phrase was started and closed: none until a row is chosen.
-        Otherwise: the selected row, however it was selected."""
+        Otherwise: the selected row, however it was selected; but with linked following, when that
+        row is the phrase Ctrl+M last started (not picked by hand) and it is already being sung,
+        the next one: «mark and advance» starts it here and cuts the sung phrase at this point.
+        Rows timed earlier are marked again instead, so a re-sync pass keeps working."""
         if self.zoom.isChecked():
             index = self.selected_index()
         elif self.last_marked >= 0:
@@ -22,13 +25,26 @@ class MarkingMixin:
             index = None
         else:
             index = self.selected_index()
+            if self.sung_followed_row(index):
+                index = index + 1
         return index if index is not None and 0 <= index < len(self.project.cues) else None
+
+    def sung_followed_row(self, index):
+        """Linked following shows the phrase Ctrl+M last started (not a row picked by hand) and
+        the playhead is already inside it."""
+        if index is None or not 0 <= index < len(self.project.cues) or not self.link_selection.isChecked():
+            return False
+        cue = self.project.cues[index]
+        return (cue.uid == self._started_uid and cue.uid != self._hand_uid and cue.timed
+                and cue.start + .05 <= self.current_time() < cue.end)
 
     def reset_marking(self):
         """Forget any Ctrl+M sequence and pinned row (new/opened/recovered/imported project)."""
         self.mark_index, self.last_marked = 0, -1
         self._sequence_done = False
         self._pinned_uid = None
+        self._hand_uid = None
+        self._started_uid = None
 
     def update_mark_target(self):
         """▶ in the # column of the Ctrl+M target; cheap, so it runs every tick."""
@@ -51,6 +67,7 @@ class MarkingMixin:
         self._sequence_done = False
         picked = self.selected_cue()
         self._pinned_uid = picked.uid if picked is not None and not picked.timed else None
+        self._hand_uid = picked.uid if picked is not None else None  # Ctrl+M re-marks a row picked by hand.
         self.waveform.selected = self.selected_index()
         self.refresh_panels()
         self.update_labels()
@@ -98,6 +115,7 @@ class MarkingMixin:
             self.mark_index = index  # Kept in step with the row on screen (mark_target uses the row).
             self._sequence_done = False
         self._following_selection = True
+        self._hand_uid = None  # Following moved on from the row picked by hand.
         try:
             self.table.selectRow(index)
             self.table.scrollToItem(self.table.item(index, 0))
@@ -176,6 +194,10 @@ class MarkingMixin:
             return
         index = self.mark_target()
         if index is None:
+            followed = self.selected_index()
+            if self.last_marked < 0 and self.sung_followed_row(followed) and followed == len(self.project.cues) - 1:
+                self.statusBar().showMessage(tr('Es la última frase y ya está sonando: usa «Marcar final» para cerrarla.'), 6000)
+                return
             self.statusBar().showMessage(tr('Todas las frases están iniciadas. Marca el final o selecciona una fila para volver a marcar.'), 6000)
             return
         t = self.current_time()
@@ -185,6 +207,15 @@ class MarkingMixin:
         if self.last_marked >= 0 and t <= self.project.cues[self.last_marked].start:
             self.statusBar().showMessage(tr('La siguiente marca debe estar después de la anterior.'), 5000)
             return
+        # «Mark and advance» also closes the phrase before the target when its block runs past
+        # this point (imported/provisional lengths, a broken sequence, a followed row): it is cut
+        # right here instead of overlapping or pushing the new phrase later.
+        before = self.project.cues[index - 1] if index > 0 and self.last_marked != index - 1 else None
+        if before is not None and before.end > t and before.start > t - .05:
+            if before.timed:
+                self.statusBar().showMessage(tr('La frase anterior empieza después de este punto: retrocede o vuelve a marcarla.'), 6000)
+                return
+            before = None  # A provisional placeholder later in the song: leave it.
         self.record()
         if self.last_marked >= 0:
             previous = self.project.cues[self.last_marked]
@@ -192,6 +223,10 @@ class MarkingMixin:
             previous.end = t
             previous.timed = True
             retime_cue(previous, previous_duration)
+        if before is not None and before.end > t:
+            before_duration = before.duration
+            before.end = t
+            retime_cue(before, before_duration)
         cue = self.project.cues[index]
         # Keep the provisional duration until the next mark closes it. Shrinking it here and
         # stretching it later would pass syllables/keyframes through clamp_cue's minimums.
@@ -206,6 +241,8 @@ class MarkingMixin:
         self.loading = False
         self.last_marked = index
         self.mark_index = index + 1
+        self._started_uid = cue.uid
+        self._hand_uid = None  # A row picked by hand counts for this one mark only.
         self._pinned_uid = None
         self.waveform.selected = self.selected_index()
         self.refresh_panels()

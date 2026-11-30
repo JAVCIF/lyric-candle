@@ -1,6 +1,10 @@
-# Verification · 1.2.0-beta
+# Verification · 1.3.0-beta
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
+
+## 1.3.0-beta
+
+15 new tests bring the suite to **238**: importing after the last line (synced, provisional and unsorted lines, no room left, undo), the colour dialog keeping its own palette, «mark and advance» cutting the previous line (interrupted pass, followed line, re-sync of lines timed earlier, row picked by hand, a previous line starting later, the last line), and click-to-seek on the timeline. They ran together with the affected existing modules (marking, Ctrl+M target, zoom marking, linked following, step buttons, playback, rendering, line breaks, i18n) on Python 3.13 + PySide6 6.10.3. Ruff and the documentation link check pass. The full suite runs in CI on every supported pair before the release is published.
 
 ## 1.2.0-beta
 

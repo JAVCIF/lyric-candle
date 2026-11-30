@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from ..dialogs import ImportDialog
 from ..i18n import tr
+from ..lyrics_import import append_cues
 from ..media import ROOT
 from ..model import Project, ProjectIssues, load, save, time_text
 from .common import image_filter, media_filter
@@ -168,16 +169,22 @@ class ProjectMixin:
     def import_lyrics(self):
         dialog = ImportDialog(self.project.duration, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.record()
             if dialog.replace.isChecked():
+                self.record()
                 self.reset_text_editors()
                 self.project.cues = dialog.cues
             else:
-                self.project.cues.extend(dialog.cues)
-                self.project.cues.sort(key=lambda c: c.start)
+                try:  # After the last line, fitting right after the last synced phrase.
+                    cues = append_cues(self.project.cues, dialog.imported_pairs, self.project.duration)
+                except ValueError as exc:
+                    QMessageBox.warning(self, tr('No se pudo importar'), str(exc))
+                    return
+                self.record()
+                self.project.cues = cues
             self.reset_marking()
             self.changed(tables=True, panels=True)
-            self.table.selectRow(0)
+            self.table.selectRow(0 if dialog.replace.isChecked() else
+                                 max(0, len(self.project.cues) - len(dialog.imported_pairs)))
 
     def autosave(self):
         if self.dirty:

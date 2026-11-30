@@ -1,4 +1,4 @@
-# User guide · Lyric Candle 1.2.0-beta
+# User guide · Lyric Candle 1.3.0-beta
 
 [English](USER_GUIDE.en.md) · [Español](USER_GUIDE.es.md) · [Home](../README.md)
 
@@ -25,7 +25,7 @@ In **Design**, choose a gradient, image or video background. Media fit the canva
 - **Alternating TXT:** original line, translated line, then an optional blank separator. Consecutive pairs without separators also work. Incomplete pairs or blocks with extra lines stop import and identify the problem so translations are not silently shifted.
 - **Two columns:** paste one phrase per row in each column, or open two UTF-8 text files. Use the same row count, including intermediate empty translations. The entire translation column may be empty.
 
-The importer preserves punctuation and symbols; it does not detect languages or sung timing. Proposed phrases have provisional intervals spread across the duration. Confirm the pair preview before importing. If you append rather than replace, existing phrases remain; inspect overlapping intervals.
+The importer preserves punctuation and symbols; it does not detect languages or sung timing. Proposed phrases have provisional intervals spread across the duration. Confirm the pair preview before importing. If you uncheck **Replace all current lines**, the new phrases go after the last one: they start right where the last synced phrase ends, and provisional phrases left at the end are spread again together with them over the remaining time.
 
 ### Text layout
 
@@ -47,7 +47,7 @@ Choose which language is primary. In two-line mode it is above the secondary lin
 
 **Zoom line** locks the selected phrase while seeking or playing. With zoom enabled, Ctrl+M changes only its start and Ctrl+F only its end; neither advances nor closes another phrase. The opposite boundary is preserved and marks/keyframes are retimed. Turn zoom off for sequential marking and automatic following.
 
-**Which line Ctrl+M changes** is always marked with ▶ in the # column, and every mark is confirmed in the status bar ("Line 3: start at 00:09.000"). Outside a marking sequence, Ctrl+M acts on the selected row, including a row selected automatically by Link line ↔ time. During a sequence it continues with the next line.
+**Which line Ctrl+M changes** is always marked with ▶ in the # column, and every mark is confirmed in the status bar ("Line 3: start at 00:09.000"). Outside a marking sequence, Ctrl+M acts on the selected row, including a row selected automatically by Link line ↔ time; the exception is the line you just started with Ctrl+M while it is playing: then Ctrl+M starts the next one. During a sequence it continues with the next line. Whenever Ctrl+M starts a line, a previous line running past that point (for example, because of its imported length) is cut right there instead of overlapping.
 
 **Provisional times.** Imported lyrics and new lines start with placeholder times, shown dimmed and in italics in the table and with dashed edges on the waveform. Link line ↔ time ignores them, so during the first pass the selection doesn't jump to lines that aren't being sung yet, and selecting such a row doesn't move the playhead. Marking or editing a start or end confirms the line. Projects from earlier versions count as already timed.
 
