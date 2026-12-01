@@ -286,6 +286,14 @@ EN = {
     'Vista previa en pantalla completa (F11 o doble clic). Espacio reproduce o pausa; Esc vuelve.':
         'Full-screen preview (F11 or double-click). Space plays or pauses; Esc returns.',
     'Pantalla completa': 'Full screen',
+    'Ajustar · imagen completa': 'Fit · whole picture',
+    'Rellenar · recorta los bordes': 'Fill · crops the edges',
+    'Estirar · deforma': 'Stretch · distorts',
+    'Cómo se acomoda la imagen o el video de fondo cuando su proporción no es la del '
+    'lienzo. Ajustar deja franjas del color base; Rellenar cubre todo y recorta lo que sobra.':
+        'How the background image or video sits when its proportions differ from the canvas. '
+        'Fit leaves bars of the base colour; Fill covers everything and crops what is left over.',
+    'Escala del fondo': 'Background scale',
     'Enter dentro de un recuadro parte esa línea en dos renglones en el video, alineados a su lado. '
     'En la tabla el salto se ve como ↵ y se agrega con Shift+Enter; Supr borra la frase '
     'seleccionada (Ctrl+Z la recupera).':

@@ -68,7 +68,7 @@ entre partes (<code>vuel|ve a bri|llar</code>). <b>Repetir en frases</b> marca l
 Con dos líneas hay posiciones cruzadas (izquierda/derecha) y <b>Centro · arriba / abajo</b>.
 <b>Separación</b> solo se usa con <b>Centro · principal arriba</b>.</li>
 <li><b>Usar resolución y FPS del video base</b> ajusta el lienzo al video cargado (también 23.976 o 29.97 fps).</li>
-<li>El fondo puede ser degradado, imagen o el propio video.</li>
+<li>El fondo puede ser degradado, imagen o el propio video; <b>Escala del fondo</b> elige ajustarlo completo, rellenar recortando o estirar.</li>
 <li><b>Zona de texto</b>: un margen para los cuatro lados, uno por lado, o <b>Dibujar en la vista previa</b> para arrastrar
 el rectángulo donde va la letra. Ideal con videos 4:3 o con franjas negras; <b>Usar todo el lienzo</b> lo deshace.</li>
 <li>¿Una línea muy larga? En <b>Frase</b>, pulsa <kbd>Enter</kbd> dentro del recuadro: esa línea pasa a dos renglones,
@@ -169,7 +169,7 @@ between parts (<code>shi|ning a|gain</code>). <b>Repeat in lines</b> marks the s
 Two lines can be crossed (left/right) or use <b>Center · top / bottom</b>.
 <b>Spacing</b> only applies to <b>Center · main on top</b>.</li>
 <li><b>Use base video resolution and FPS</b> matches the canvas to the loaded video (23.976 or 29.97 fps too).</li>
-<li>The background can be a gradient, an image or the video itself.</li>
+<li>The background can be a gradient, an image or the video itself; <b>Background scale</b> fits it whole, fills by cropping or stretches it.</li>
 <li><b>Text area</b>: one margin for all four sides, one per side, or <b>Draw on the preview</b> to drag the rectangle
 the lyrics go in. Great for 4:3 or letterboxed videos; <b>Use the whole canvas</b> undoes it.</li>
 <li>A line too long? In <b>Line</b>, press <kbd>Enter</kbd> inside the box: that line becomes two rows aligned to its

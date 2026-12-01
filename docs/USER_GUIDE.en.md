@@ -14,7 +14,7 @@ For waveform generation, export, audio-attack suggestions and video probing, put
 
 Start with **New**, then **Audio / video**. Each project uses one media file: a song or a video with its own audio. There is no separate background-video/audio mixer.
 
-In **Design**, choose a gradient, image or video background. Media fit the canvas without cropping; unused space is filled around them. Set resolution, FPS and project duration. Font sizes and margins remain pixel values when resolution changes, so review them afterward.
+In **Design**, choose a gradient, image or video background. **Background scale** decides how an image or video sits when its proportions differ from the canvas: **Fit** shows it whole with bars of the base colour, **Fill** covers the canvas and crops what is left over, and **Stretch** covers it by distorting. Set resolution, FPS and project duration. Font sizes and margins remain pixel values when resolution changes, so review them afterward.
 
 **Use base video resolution and FPS** adopts display dimensions, considering non-square pixels and right-angle rotation. Common fractional rates such as 23.976 and 29.97 are accepted. This locks the resolution/FPS controls until you uncheck it; changing video reads them again. The editor retains its limits of even dimensions from 320×240 to 3840×2160 and 1–120 FPS. Older projects with this option enabled refresh their canvas on opening; save to keep corrections.
 

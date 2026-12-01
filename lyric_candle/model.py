@@ -12,6 +12,8 @@ from pathlib import Path
 from .i18n import tr
 
 EXPORT_FORMATS = ('mp4', 'source', 'prores_alpha')
+# Background image/video scaling: whole picture with bars, crop to fill the canvas, or stretch.
+BACKGROUND_FITS = ('fit', 'fill', 'stretch')
 SIDES = ('margin_left', 'margin_top', 'margin_right', 'margin_bottom')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
 VERSION = '1.3.0-beta'
@@ -116,6 +118,7 @@ class Style:
     scale: float = 1.22
     background: str = 'gradient'  # gradient / image / video
     background_color: str = '#101928'
+    background_fit: str = 'fit'  # One of BACKGROUND_FITS.
     match_media: bool = False  # Canvas follows the base video's resolution and FPS.
     # mp4 (H.264/AAC) / source (container and codecs of the base video) /
     # prores_alpha (ProRes 4444 .mov with only the lyrics over a transparent background)
@@ -472,6 +475,8 @@ def from_dict(data, base: Path | None = None, strict=True):
     if (isinstance(s.fps, bool) or not isinstance(s.fps, (int, float)) or not math.isfinite(s.fps)
             or not 1 <= s.fps <= 120 or s.layout not in ('one', 'two') or s.mode not in ('repaint', 'fade', 'advanced')):
         raise ValueError(tr('Configuración de proyecto inválida.'))
+    if s.background_fit not in BACKGROUND_FITS:
+        s.background_fit = 'fit'
     if s.export_format not in EXPORT_FORMATS:
         s.export_format = 'mp4'
     s.match_media = bool(s.match_media)

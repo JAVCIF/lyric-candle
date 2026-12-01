@@ -84,6 +84,12 @@ class StyleMixin:
         self.background = self.combo([(tr('Degradado'), 'gradient'), (tr('Imagen'), 'image'), (tr('Video del medio'), 'video')], lambda v: self.set_style('background', v))
         self.style_controls['background'] = self.background
         gf.addRow(tr('Fondo'), self.background)
+        self.background_fit = self.combo([(tr('Ajustar · imagen completa'), 'fit'), (tr('Rellenar · recorta los bordes'), 'fill'),
+                                          (tr('Estirar · deforma'), 'stretch')], lambda v: self.set_style('background_fit', v))
+        self.background_fit.setToolTip(tr('Cómo se acomoda la imagen o el video de fondo cuando su proporción no es la del '
+                                          'lienzo. Ajustar deja franjas del color base; Rellenar cubre todo y recorta lo que sobra.'))
+        self.style_controls['background_fit'] = self.background_fit
+        gf.addRow(tr('Escala del fondo'), self.background_fit)
         self.bgcolor = ColorButton(self.project.style.background_color)
         self.bgcolor.changed.connect(lambda c: self.set_style('background_color', c))
         self.style_controls['background_color'] = self.bgcolor

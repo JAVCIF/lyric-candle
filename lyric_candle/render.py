@@ -176,9 +176,9 @@ class Renderer:
             if self.image_path != project.image:
                 self.image_path = project.image
                 self.background_image = QImage(project.image) if project.image else QImage()
-            self.draw_fit(p, rect, self.background_image)
+            self.draw_fit(p, rect, self.background_image, s.background_fit)
         elif s.background == 'video' and video is not None and not video.isNull():
-            self.draw_fit(p, rect, video)
+            self.draw_fit(p, rect, video, s.background_fit)
         else:
             gradient = QLinearGradient(0, 0, s.width, s.height)
             gradient.setColorAt(0, QColor(s.background_color))
@@ -187,13 +187,22 @@ class Renderer:
             p.fillRect(rect, gradient)
 
     @staticmethod
-    def draw_fit(p, rect, img):
+    def draw_fit(p, rect, img, mode='fit'):
+        """fit: whole picture, centred, bars of the base colour; fill: keeps the aspect ratio and
+        crops the centre to cover the canvas; stretch: covers the canvas, distorting."""
         if img.isNull():
             return
-        size = img.size().scaled(rect.size().toSize(), Qt.AspectRatioMode.KeepAspectRatio)
-        target = QRectF((rect.width() - size.width()) / 2, (rect.height() - size.height()) / 2,
-                        size.width(), size.height())
-        p.drawImage(target, img)
+        if mode == 'stretch':
+            p.drawImage(rect, img)
+        elif mode == 'fill':
+            scale = max(rect.width() / img.width(), rect.height() / img.height())
+            w, h = rect.width() / scale, rect.height() / scale
+            p.drawImage(rect, img, QRectF((img.width() - w) / 2, (img.height() - h) / 2, w, h))
+        else:
+            size = img.size().scaled(rect.size().toSize(), Qt.AspectRatioMode.KeepAspectRatio)
+            target = QRectF((rect.width() - size.width()) / 2, (rect.height() - size.height()) / 2,
+                            size.width(), size.height())
+            p.drawImage(target, img)
 
     def cue_geometry(self, project, cue):
         s = project.style

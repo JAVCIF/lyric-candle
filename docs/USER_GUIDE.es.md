@@ -43,7 +43,7 @@ Reproduce y cambia los modos en **Efectos**. En **Sílabas**, selecciona una fil
 
 Pulsa **Nuevo**, después **Audio / video**. Se usa un único medio: audio, o un video con su propio audio. Si eliges video, su imagen también se ofrece como fondo.
 
-En **Diseño** elige fondo degradado, imagen o video del medio. Las imágenes y videos se ajustan conservando su proporción, con espacio libre cuando hace falta. Define resolución, FPS y duración. El cambio de resolución conserva los tamaños en píxeles: revisa fuente y márgenes después de cambiarla.
+En **Diseño** elige fondo degradado, imagen o video del medio. **Escala del fondo** decide cómo se acomodan la imagen o el video cuando su proporción no es la del lienzo: **Ajustar** los muestra completos con franjas del color base, **Rellenar** cubre todo el lienzo recortando lo que sobra y **Estirar** cubre todo deformándolos. Define resolución, FPS y duración. El cambio de resolución conserva los tamaños en píxeles: revisa fuente y márgenes después de cambiarla.
 
 ### 2. Original y traducción
 

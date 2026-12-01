@@ -2,6 +2,12 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
+## Unreleased (1.4)
+
+**English:** *Background scale* in Design: **Fit** (whole picture with bars of the base colour, as before), **Fill** (covers the canvas keeping the aspect ratio and cropping the edges) or **Stretch**. It applies to background images and to the media video background; projects from 1.3 keep Fit.
+
+**Español:** *Escala del fondo* en Diseño: **Ajustar** (imagen completa con franjas del color base, como antes), **Rellenar** (cubre el lienzo conservando la proporción y recortando los bordes) o **Estirar**. Aplica a imágenes de fondo y al video del medio como fondo; los proyectos de la 1.3 siguen en Ajustar.
+
 ## 1.3.0-beta — 2026-11-29
 
 **English:** «Mark start and advance» is the smooth path: whenever Ctrl+M starts a line, the previous line is cut at that exact point if its block ran past it (imported lengths in long songs, an interrupted sequence), instead of overlapping. With Link line ↔ time, Ctrl+M inside the line you just started now starts the next one instead of moving that line later; lines timed earlier are still marked again, so re-sync passes keep working, and a row picked by hand counts for one mark. Importing without «Replace» adds the new lines after the last one, starting where the last synced line ends (trailing provisional lines are spread again with them). The colour picker no longer takes the chosen colour as its background. A click on the playback timeline jumps exactly there.
