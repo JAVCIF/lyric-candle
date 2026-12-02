@@ -11,12 +11,14 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
 )
 
 from ..i18n import tr
-from ..model import PALETTE_KEYS, ColorRange, Palette, SubLine, time_text
+from ..model import PALETTE_KEYS, ColorMark, ColorRange, Palette, SubLine, show_breaks, time_text
 from ..widgets import ColorButton, RangeTimeline, TimelineBar
 
 PHRASE_BAR = '#3e5675'
@@ -30,6 +32,7 @@ class BlocksMixin:
     range_index = -1      # Selected colour range of the selected phrase.
     pending_range = None  # (cue uid, relative start) after «Start here».
     sub_index = -1        # Selected backing vocal of the selected phrase.
+    color_mark_index = -1  # Selected colour mark (in the list) of the selected phrase.
 
     # --- helpers --------------------------------------------------------------------------
     def palette_by_uid(self, uid):
@@ -63,10 +66,10 @@ class BlocksMixin:
         scroll, layout = self.scroll_panel()
         group = QGroupBox(tr('Paletas'))
         box = QVBoxLayout(group)
-        row = QHBoxLayout()
         self.palette_combo = QComboBox()
         self.palette_combo.currentIndexChanged.connect(self.choose_palette)
-        row.addWidget(self.palette_combo, 1)
+        box.addWidget(self.palette_combo)
+        row = QHBoxLayout()
         self.palette_new_button = QPushButton(tr('Nueva'))
         self.palette_new_button.clicked.connect(self.new_palette)
         self.palette_rename_button = QPushButton(tr('Renombrar'))
@@ -104,9 +107,10 @@ class BlocksMixin:
         self.block_to = self.spin(1, 9999, decimals=0, value=1)
         apply_range = QPushButton(tr('Aplicar al rango'))
         apply_range.clicked.connect(self.assign_palette_range)
-        for widget in (self.block_from, self.block_to, apply_range):
+        for widget in (self.block_from, self.block_to):
             row.addWidget(widget)
         form.addRow(tr('Frases (de / a)'), row)
+        form.addRow(apply_range)
         form.addRow(self.help_label(tr('Elige la paleta y aplícala a esta frase o a un rango con los números de la tabla '
                                        '(por ejemplo, del 9 al 14 para todo el coro). La columna «Bloque» lo muestra.')))
         layout.addWidget(group)
@@ -122,8 +126,12 @@ class BlocksMixin:
         box.addWidget(self.color_timeline)
         row = QHBoxLayout()
         self.play_buttons(row)
-        for caption, method in ((tr('Inicio aquí'), self.range_mark_start), (tr('Fin aquí'), self.range_mark_end),
-                                (tr('Eliminar rango'), self.remove_color_range)):
+        remove = QPushButton(tr('Eliminar rango'))
+        remove.clicked.connect(self.remove_color_range)
+        row.addWidget(remove)
+        box.addLayout(row)
+        row = QHBoxLayout()
+        for caption, method in ((tr('Inicio aquí'), self.range_mark_start), (tr('Fin aquí'), self.range_mark_end)):
             button = QPushButton(caption)
             button.clicked.connect(method)
             row.addWidget(button)
@@ -136,16 +144,138 @@ class BlocksMixin:
         self.range_fade = self.spin(0, 10, decimals=2, step=.05)
         self.range_fade.valueChanged.connect(lambda v: self.set_range_value('fade', v))
         form.addRow(tr('Transición (s)'), self.range_fade)
+        self.range_release = QCheckBox(tr('Volver al color anterior al terminar el rango'))
+        self.range_release.setToolTip(tr('Sin marcar, el color del rango se queda hasta que termine la frase.'))
+        self.range_release.toggled.connect(lambda v: self.set_range_value('release', v))
+        form.addRow(self.range_release)
         self.range_info = QLabel('')
         form.addRow(self.range_info)
         box.addLayout(form)
-        box.addWidget(self.help_label(tr('Reproduce la frase y, donde quieras otro color, pulsa «Inicio aquí» y luego '
-                                         '«Fin aquí»: ese tramo usa la paleta del rango y después la frase vuelve a su '
-                                         'bloque. Arrastra los bordes del rango para ajustarlo. Transición 0 es un corte '
-                                         'seco; con más tiempo los colores se funden al entrar y al salir.')))
+        box.addWidget(self.help_label(tr('Reproduce la frase (o arrastra la bolita) y, donde quieras otro color, pulsa '
+                                         '«Inicio aquí» y luego «Fin aquí». Desde ese punto toda la línea usa la paleta del '
+                                         'rango hasta que termine la frase; la siguiente vuelve a su color. Marca «Volver al '
+                                         'color anterior» para que solo dure el rango. Transición 0 es un corte seco; con más '
+                                         'tiempo los colores se funden.')))
         layout.addWidget(group)
+        layout.addWidget(self.make_mark_group())
         layout.addStretch()
         return scroll
+
+    # --- colour by selection --------------------------------------------------------------------
+    def make_mark_group(self):
+        group = QGroupBox(tr('Color por selección'))
+        box = QVBoxLayout(group)
+        form = QFormLayout()
+        self.mark_track = QComboBox()
+        self.mark_track.addItem(tr('Original'), 'original')
+        self.mark_track.addItem(tr('Traducción'), 'translation')
+        self.mark_track.currentIndexChanged.connect(lambda: self.refresh_blocks() if not self.loading else None)
+        form.addRow(tr('Pista'), self.mark_track)
+        box.addLayout(form)
+        self.mark_text = QPlainTextEdit()
+        self.mark_text.setReadOnly(True)
+        self.mark_text.setMaximumHeight(64)
+        self.mark_text.selectionChanged.connect(self.mark_text_selected)
+        box.addWidget(self.mark_text)
+        form = QFormLayout()
+        self.mark_palette = QComboBox()
+        self.mark_palette.currentIndexChanged.connect(lambda: self.set_mark_value('palette', self.mark_palette.currentData() or ''))
+        form.addRow(tr('Paleta'), self.mark_palette)
+        self.mark_mode = QComboBox()
+        self.mark_mode.addItem(tr('Solo esta parte'), False)
+        self.mark_mode.addItem(tr('Desde aquí en adelante'), True)
+        self.mark_mode.currentIndexChanged.connect(lambda: self.set_mark_value('carry', self.mark_mode.currentData()))
+        form.addRow(tr('Alcance'), self.mark_mode)
+        box.addLayout(form)
+        row = QHBoxLayout()
+        for caption, method in ((tr('Aplicar a la selección'), self.apply_color_mark), (tr('Quitar marca'), self.remove_color_mark)):
+            button = QPushButton(caption)
+            button.clicked.connect(method)
+            row.addWidget(button)
+        box.addLayout(row)
+        self.mark_list = QListWidget()
+        self.mark_list.setMaximumHeight(90)
+        self.mark_list.currentRowChanged.connect(self.choose_color_mark)
+        box.addWidget(self.mark_list)
+        box.addWidget(self.help_label(tr('Selecciona parte del texto, como en «Sílabas», elige la paleta y aplícala. «Solo esta '
+                                         'parte»: esas letras van en esa paleta y el resto sigue normal (por ejemplo, «die» en '
+                                         'rojo). «Desde aquí en adelante»: el resto de la línea y las frases siguientes siguen '
+                                         'en esa paleta hasta una frase con bloque propio u otra marca así. La columna «Bloque» '
+                                         'muestra «→ paleta» en las frases que la heredan.')))
+        return group
+
+    def marks_of_track(self, cue):
+        track = self.mark_track.currentData()
+        return [m for m in cue.color_marks if m.track == track] if cue else []
+
+    def current_mark(self):
+        marks = self.marks_of_track(self.selected_cue())
+        return marks[self.color_mark_index] if 0 <= self.color_mark_index < len(marks) else None
+
+    def mark_text_selected(self):
+        if self.loading:
+            return
+        if self.mark_text.textCursor().hasSelection() and self.color_mark_index != -1:
+            self.color_mark_index = -1  # A new selection: the combos are for a new mark.
+            self.mark_list.blockSignals(True)
+            self.mark_list.setCurrentRow(-1)
+            self.mark_list.blockSignals(False)
+
+    def choose_color_mark(self, row):
+        if self.loading:
+            return
+        self.color_mark_index = row
+        mark = self.current_mark()
+        if mark is not None:  # Show which letters it covers.
+            text = self.mark_text.toPlainText()
+            cursor = self.mark_text.textCursor()
+            utf16 = [len(text[:i].encode('utf-16-le')) // 2 for i in (mark.begin, mark.end)]
+            self.loading = True
+            cursor.setPosition(utf16[0])
+            cursor.setPosition(utf16[1], cursor.MoveMode.KeepAnchor)
+            self.mark_text.setTextCursor(cursor)
+            self.loading = False
+        self.refresh_blocks()
+
+    def apply_color_mark(self):
+        cue = self.selected_cue()
+        cursor = self.mark_text.textCursor()
+        if cue is None or not cursor.hasSelection():
+            self.statusBar().showMessage(tr('Selecciona primero las letras en el recuadro de texto.'), 5000)
+            return
+        track = self.mark_track.currentData()
+        text = getattr(cue, track)
+        raw = text.encode('utf-16-le')
+        begin = len(raw[:cursor.selectionStart() * 2].decode('utf-16-le'))
+        end = len(raw[:cursor.selectionEnd() * 2].decode('utf-16-le'))
+        if end <= begin:
+            return
+        self.record()
+        # A new mark replaces the marks it overlaps on that track.
+        cue.color_marks = [m for m in cue.color_marks if m.track != track or m.end <= begin or m.begin >= end]
+        mark = ColorMark(track=track, begin=begin, end=end, palette=self.mark_palette.currentData() or '',
+                         carry=bool(self.mark_mode.currentData()))
+        cue.color_marks.append(mark)
+        cue.color_marks.sort(key=lambda m: (m.track, m.begin))
+        self.color_mark_index = self.marks_of_track(cue).index(mark)
+        self.changed(tables=True, panels=True)
+
+    def remove_color_mark(self):
+        cue, mark = self.selected_cue(), self.current_mark()
+        if mark is None:
+            return
+        self.record()
+        cue.color_marks.remove(mark)
+        self.color_mark_index = -1
+        self.changed(tables=True, panels=True)
+
+    def set_mark_value(self, key, value):
+        mark = self.current_mark()
+        if self.loading or mark is None or getattr(mark, key) == value:
+            return
+        self.record()
+        setattr(mark, key, value)
+        self.changed(tables=True, panels=True)
 
     def choose_palette(self):
         if self.loading:
@@ -310,13 +440,19 @@ class BlocksMixin:
         box.addWidget(self.sub_timeline)
         row = QHBoxLayout()
         self.play_buttons(row)
-        for caption, method in ((tr('Agregar en el cursor'), self.add_sub), (tr('Inicio aquí'), lambda: self.mark_sub('start')),
-                                (tr('Final aquí'), lambda: self.mark_sub('end')), (tr('Eliminar'), self.remove_sub)):
+        for caption, method in ((tr('Agregar en el cursor'), self.add_sub), (tr('Eliminar'), self.remove_sub)):
+            button = QPushButton(caption)
+            button.clicked.connect(method)
+            row.addWidget(button)
+        box.addLayout(row)
+        row = QHBoxLayout()
+        for caption, method in ((tr('Inicio aquí'), lambda: self.mark_sub('start')), (tr('Final aquí'), lambda: self.mark_sub('end'))):
             button = QPushButton(caption)
             button.clicked.connect(method)
             row.addWidget(button)
         box.addLayout(row)
         self.sub_info = QLabel('')
+        self.sub_info.setWordWrap(True)
         box.addWidget(self.sub_info)
         form = QFormLayout()
         self.sub_original = QLineEdit()
@@ -326,7 +462,8 @@ class BlocksMixin:
         self.sub_translation.editingFinished.connect(lambda: self.set_sub_value('translation', self.sub_translation.text()))
         form.addRow(tr('Traducción'), self.sub_translation)
         self.sub_position_combo = QComboBox()
-        for label, data in ((tr('Como el ajuste general'), ''), (tr('Debajo de su línea'), 'below'), (tr('Encima de su línea'), 'above')):
+        for label, data in ((tr('Como el ajuste general'), ''), (tr('Automática'), 'auto'), (tr('Debajo de su línea'), 'below'),
+                            (tr('Encima de su línea'), 'above')):
             self.sub_position_combo.addItem(label, data)
         self.sub_position_combo.currentIndexChanged.connect(
             lambda: self.set_sub_value('position', self.sub_position_combo.currentData()))
@@ -343,8 +480,8 @@ class BlocksMixin:
 
         group = QGroupBox(tr('Ajuste general'))
         form = QFormLayout(group)
-        position = self.combo([(tr('Debajo de su línea'), 'below'), (tr('Encima de su línea'), 'above')],
-                              lambda v: self.set_style('sub_position', v))
+        position = self.combo([(tr('Automática · donde quepa sin tapar'), 'auto'), (tr('Ambas debajo de su línea'), 'below'),
+                               (tr('Ambas encima de su línea'), 'above')], lambda v: self.set_style('sub_position', v))
         self.style_controls['sub_position'] = position
         form.addRow(tr('Posición'), position)
         size = self.spin(8, 180, decimals=0, step=1)
@@ -355,8 +492,11 @@ class BlocksMixin:
         parentheses.toggled.connect(lambda v: self.set_style('sub_parentheses', v))
         self.style_controls['sub_parentheses'] = parentheses
         form.addRow(parentheses)
-        form.addRow(self.help_label(tr('Si del lado elegido taparía otra línea o se saldría de la zona de texto, pasa al '
-                                       'otro lado. La traducción se escala como el tamaño secundario.')))
+        form.addRow(self.help_label(tr('Automática: debajo, o encima si debajo taparía otra línea o se saldría de la zona. '
+                                       'Ambas debajo / encima: siempre de ese lado; si no cabe, la línea se recorre (sube la '
+                                       'traducción o baja el original) solo en las frases con subfrases. Con «Centro · '
+                                       'principal arriba» van siempre fuera: encima del original y debajo de la traducción. '
+                                       'La traducción se escala como el tamaño secundario.')))
         layout.addWidget(group)
         layout.addStretch()
         return scroll
@@ -424,7 +564,7 @@ class BlocksMixin:
     # --- refresh --------------------------------------------------------------------------
     def update_block_timelines(self):
         """Playhead of both timelines (called on every position change)."""
-        for timeline in (self.color_timeline, self.sub_timeline):
+        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline):
             timeline.position = self.position
             timeline.update()
 
@@ -484,8 +624,9 @@ class BlocksMixin:
         timeline.update()
         stretch = self.current_range()
         self.fill_palette_combo(self.range_palette, stretch.palette if stretch else '', tr('Colores del proyecto'))
-        for widget in (self.range_palette, self.range_fade):
+        for widget in (self.range_palette, self.range_fade, self.range_release):
             widget.setEnabled(stretch is not None)
+        self.range_release.setChecked(bool(stretch and stretch.release))
         if stretch is not None:
             self.range_fade.setValue(stretch.fade)
             self.range_info.setText(tr('Rango +{0:.2f} s → +{1:.2f} s ({2:.2f} s)').format(
@@ -493,6 +634,31 @@ class BlocksMixin:
         else:
             self.range_info.setText(tr('Selecciona un rango en la línea de tiempo para elegir su paleta.')
                                     if cue is not None and cue.color_ranges else '')
+        self.refresh_mark_group()
+
+    def refresh_mark_group(self):
+        cue = self.selected_cue()
+        track = self.mark_track.currentData()
+        text = getattr(cue, track) if cue else ''
+        if self.mark_text.toPlainText() != text:
+            self.mark_text.setPlainText(text)
+            self.color_mark_index = -1
+        marks = self.marks_of_track(cue)
+        if not 0 <= self.color_mark_index < len(marks):
+            self.color_mark_index = -1
+        self.mark_list.blockSignals(True)
+        self.mark_list.clear()
+        for mark in marks:
+            scope = tr('desde aquí') if mark.carry else tr('solo esta parte')
+            self.mark_list.addItem(tr('«{0}» → {1} · {2}').format(show_breaks(text[mark.begin:mark.end], spaced=False),
+                                                              self.palette_name(mark.palette) or tr('colores del proyecto'), scope))
+        self.mark_list.setCurrentRow(self.color_mark_index)
+        self.mark_list.blockSignals(False)
+        mark = self.current_mark()
+        self.fill_palette_combo(self.mark_palette, mark.palette if mark else self.mark_palette.currentData() or '',
+                                tr('Colores del proyecto'))
+        self.mark_mode.setCurrentIndex(1 if mark is not None and mark.carry else 0 if mark is not None else self.mark_mode.currentIndex())
+        self.mark_text.setEnabled(cue is not None)
 
     def refresh_sub_tab(self):
         cue, index = self.selected_cue(), self.selected_index()

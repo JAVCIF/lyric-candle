@@ -28,6 +28,8 @@ class Run(NamedTuple):
     path: QPainterPath  # Already placed at (x, row baseline).
     row: int
     span_before: float  # Width of the same mark on earlier rows (a mark may cross a line break).
+    begin: int = 0      # Text indices of the run.
+    end: int = 0
 
 
 class Row(NamedTuple):
@@ -48,7 +50,7 @@ class Geometry(NamedTuple):
 
 
 @lru_cache(maxsize=1200)
-def geometry(text, family, pixels, marked_ranges, align='left'):
+def geometry(text, family, pixels, marked_ranges, align='left', cuts=()):
     """Layout of one track. A line break (\n) starts another row; rows are aligned to the
     track's side (left, right or center) so a two-row phrase keeps its anchor."""
     font = QFont(family)
@@ -66,6 +68,12 @@ def geometry(text, family, pixels, marked_ranges, align='left'):
         pos = end
     if pos < len(text):
         parts.append((pos, len(text), -1))
+    if cuts:  # Extra boundaries (colour marks) that must not share a run with their neighbours.
+        split = []
+        for begin, end, span_index in parts:
+            points = [begin, *sorted(c for c in set(cuts) if begin < c < end), end]
+            split.extend((a, b, span_index) for a, b in zip(points, points[1:]))
+        parts = split
     rows = [[]]
     for begin, end, span_index in parts:  # Cut every part at the line breaks it contains.
         pos = begin
@@ -95,7 +103,7 @@ def geometry(text, family, pixels, marked_ranges, align='left'):
             path = QPainterPath()
             path.addText(QPointF(x, y), font, fragment)
             span_before = span_widths.get(span_index, 0.0)
-            runs.append(Run(x, advance, span_index, path, r, span_before))
+            runs.append(Run(x, advance, span_index, path, r, span_before, begin, end))
             if span_index >= 0:
                 span_widths[span_index] = span_before + advance
             x += advance
@@ -161,15 +169,54 @@ def mix_colors(a, b, k):
     return result
 
 
-def cue_colors(project, cue, elapsed, style):
-    """Colours of a phrase at `elapsed`: its block, or the palette of the colour range it is in
-    (blending in and out over the range's fade). Outside every range it goes back to its block."""
-    colors = palette_colors(project, cue.palette, style)
+def phrase_bases(project):
+    """Palette each phrase starts with: its own block; otherwise the one carried by the last
+    «from here on» colour mark of an earlier phrase (until a phrase with its own block); else ''."""
+    bases, carried = {}, ''
+    for cue in project.cues:
+        if cue.palette:
+            carried = ''
+        bases[cue.uid] = cue.palette or carried
+        carrying = [m for m in cue.color_marks if m.carry]
+        if carrying:  # The mark that comes last in reading order.
+            last = max(carrying, key=lambda m: m.end / max(1, len(getattr(cue, m.track))))
+            carried = last.palette
+    return bases
+
+
+def cue_colors(project, cue, elapsed, style, base=None):
+    """Colours of a whole line at `elapsed`: its base palette (block or carried), then each colour
+    range reached so far. A range holds its palette until the phrase ends, unless it releases
+    (then it blends back out at its end)."""
+    colors = palette_colors(project, cue.palette if base is None else base, style)
     for stretch in sorted(cue.color_ranges, key=lambda c: c.start):
-        if stretch.start <= elapsed < stretch.end:
-            k = 1.0 if stretch.fade <= 0 else clamp(min(elapsed - stretch.start, stretch.end - elapsed) / stretch.fade)
-            colors = mix_colors(colors, palette_colors(project, stretch.palette, style), k)
+        if elapsed < stretch.start:
+            break
+        if stretch.release and elapsed >= stretch.end:
+            continue
+        k = 1.0 if stretch.fade <= 0 else clamp((elapsed - stretch.start) / stretch.fade)
+        if stretch.release and stretch.fade > 0:
+            k = min(k, clamp((stretch.end - elapsed) / stretch.fade))
+        colors = mix_colors(colors, palette_colors(project, stretch.palette, style), k)
     return colors
+
+
+def mark_palette(marks, run):
+    """Palette uid for a run from the track's colour marks, or None when no mark applies:
+    inside a mark → its palette; after a «from here on» mark → that palette."""
+    for mark in marks:
+        if mark.begin <= run.begin and run.end <= mark.end:
+            return mark.palette
+    after = [m for m in marks if m.carry and m.end <= run.begin]
+    return max(after, key=lambda m: m.end).palette if after else None
+
+
+def sub_mode(style, line, track):
+    """Side of a sub-line part: centred lines always go outside (original above, translation
+    below); otherwise the sub-line's own setting or the general one."""
+    if style.position == 'center':
+        return 'above' if track == 'original' else 'below'
+    return line.position or style.sub_position
 
 
 def line_sides(position):
@@ -217,6 +264,7 @@ class Renderer:
         if not transparent:
             self.draw_background(p, project, video)
         tracks = shown_tracks(s)
+        self.bases = phrase_bases(project)
         for cue in project.cues:
             if any(visibility(cue, t, track_style(s, track)) for track in tracks):
                 self.draw_cue(p, project, cue, t)
@@ -259,19 +307,52 @@ class Renderer:
             p.drawImage(target, img)
 
     def cue_geometry(self, project, cue):
+        """Layout of a phrase's tracks. Colour marks cut the runs at their edges. With sub-lines
+        set to always go below (or above), a line without room on that side moves to make it."""
         s = project.style
-        tracks = [s.primary]
-        if s.layout == 'two':
-            tracks.append('translation' if s.primary == 'original' else 'original')
+        tracks = shown_tracks(s)
         result = []
         for i, (track, side) in enumerate(zip(tracks, line_sides(s.position))):
             spans = cue.spans(track)
+            cuts = tuple(sorted({edge for m in cue.color_marks if m.track == track for edge in (m.begin, m.end)}))
             g = geometry(getattr(cue, track), s.font, s.size if i == 0 else s.secondary_size,
-                         tuple((span.begin, span.end) for span in spans), side)
+                         tuple((span.begin, span.end) for span in spans), side, cuts)
             result.append((track, spans, g))
         positions = line_positions(s, [a[2][0] for a in result], [a[2][1] for a in result],
                                    [a[2][2] for a in result])
+        if cue.subs:
+            x0, y0, x1, y1 = text_area(s)
+            for i, (track, _, g) in enumerate(result):
+                below = above = 0.0
+                for line in cue.subs:
+                    mode = sub_mode(s, line, track)
+                    row = self.sub_row(s, line, track, i)
+                    if row is None or mode == 'auto':
+                        continue
+                    need = row[0].ascent + row[0].descent + row[1]
+                    if mode == 'below':
+                        below = max(below, need)
+                    else:
+                        above = max(above, need)
+                x, y = positions[i]
+                if below and y + g.descent + below > y1:
+                    y = y1 - below - g.descent
+                if above and y - g.ascent - above < y0:
+                    y = y0 + above + g.ascent
+                positions[i] = (x, y)
         return result, positions
+
+    @staticmethod
+    def sub_row(style, line, track, index):
+        """(geometry, gap) of one part of a sub-line, or None when that part has no text."""
+        text = getattr(line, track).strip()
+        if not text:
+            return None
+        if style.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
+            text = f'({text})'
+        size = style.sub_size if index == 0 else max(8, round(style.sub_size * style.secondary_size / max(1, style.size)))
+        side = line_sides(style.position)[index]
+        return geometry(text, style.font, size, (), side), max(3.0, size * .25)
 
     def overflow(self, project, cue):
         """True when a line is wider than the text area or the lines do not fit in its height."""
@@ -293,22 +374,43 @@ class Renderer:
         progress = (animation_progress(cue, elapsed) if cue.keyframe_scope in ('all', 'paint') else
                     clamp((elapsed - cue.paint_start) / max(0.001, paint_end - cue.paint_start)))
         emphasis_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'emphasis') else elapsed
+        base = self.base_palette(project, cue)
         for (track, spans, g), (x, y) in zip(result, positions):
             ts = track_style(s, track)
             alpha = visibility(cue, t, ts) if opacity is None else opacity
-            if alpha:
-                ts = replace(ts, **cue_colors(project, cue, elapsed, ts))
-                self.draw_line(p, g, spans, x, y, ts, alpha, progress, emphasis_time, cue, elapsed)
+            if not alpha:
+                continue
+            line_style = replace(ts, **cue_colors(project, cue, elapsed, ts, base))
+            marks = [m for m in cue.color_marks if m.track == track]
+            run_styles = None
+            if marks:
+                cache = {}
+                run_styles = []
+                for run in g.runs:
+                    uid = mark_palette(marks, run)
+                    if uid is not None and uid not in cache:
+                        cache[uid] = replace(ts, **palette_colors(project, uid, ts))
+                    run_styles.append(cache.get(uid) if uid is not None else None)
+            self.draw_line(p, g, spans, x, y, line_style, alpha, progress, emphasis_time, cue, elapsed, run_styles)
 
-    def draw_line(self, p, g, spans, x, y, s, opacity, progress, emphasis_time, cue, elapsed):
-        """One track (all its rows) at (x, y) with the effective style s."""
+    def base_palette(self, project, cue):
+        bases = getattr(self, 'bases', None)
+        if not bases or cue.uid not in bases:
+            bases = self.bases = phrase_bases(project)
+        return bases[cue.uid]
+
+    def draw_line(self, p, g, spans, x, y, s, opacity, progress, emphasis_time, cue, elapsed, run_styles=None):
+        """One track (all its rows) at (x, y) with the effective style s; run_styles may give a
+        run its own colours (colour marks)."""
+        line_style = s
         repaint = s.mode == 'repaint' or (s.mode == 'advanced' and s.repaint)
         ascent, line_descent = g.ascent, g.line_descent
         swept = sum(row.width for row in g.rows) * progress  # Plain repaint: row after row.
         p.save()
         p.translate(x, y)
         p.setOpacity(opacity)
-        for run in g.runs:
+        for number, run in enumerate(g.runs):
+            s = (run_styles[number] if run_styles else None) or line_style
             run_x, run_width, span_index, path = run.x, run.advance, run.span_index, run.path
             row = g.rows[run.row]
             span = spans[span_index] if span_index >= 0 else None
@@ -359,35 +461,32 @@ class Renderer:
         p.restore()
 
     def sub_layout(self, project, cue, line):
-        """Rows of a backing vocal: (geometry, (x, baseline)) per shown track. Each part sits next
-        to its own line (original by the original, translation by the translation), below or
-        above as the sub-line or the general setting says; it takes the other side when that one
-        would leave the text area or cover another line."""
+        """Rows of a sub-line: (geometry, (x, baseline)) per shown track, each part next to its
+        own line. below / above: always that side (the phrase layout already made room);
+        auto: below, or above when below would leave the text area or cover another line."""
         s = project.style
         result, positions = self.cue_geometry(project, cue)
         boxes = [(y - g.ascent, y + g.descent) for (_, _, g), (_, y) in zip(result, positions)]
         x0, y0, x1, y1 = text_area(s)
-        sides = line_sides(s.position)
-        preferred = line.position or s.sub_position
         placed, taken = [], []
         for i, ((track, _, main), (_, y)) in enumerate(zip(result, positions)):
-            text = getattr(line, track).strip()
-            if not text:
+            row = self.sub_row(s, line, track, i)
+            if row is None:
                 continue
-            if s.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
-                text = f'({text})'
-            size = s.sub_size if i == 0 else max(8, round(s.sub_size * s.secondary_size / max(1, s.size)))
-            side = sides[i]
-            g = geometry(text, s.font, size, (), side)
+            g, gap = row
             height = g.ascent + g.descent
-            gap = max(3.0, size * .25)
             below, above = y + main.descent + gap, y - main.ascent - gap - height
-            order = (below, above) if preferred == 'below' else (above, below)
-
-            others = [box for j, box in enumerate(boxes) if j != i] + taken
-            top = next((c for c in order if y0 - .5 <= c and c + height <= y1 + .5
-                        and all(c + height <= a or c >= b for a, b in others)), order[0])
+            mode = sub_mode(s, line, track)
+            if mode == 'below':
+                top = below
+            elif mode == 'above':
+                top = above
+            else:
+                others = [box for j, box in enumerate(boxes) if j != i] + taken
+                top = next((c for c in (below, above) if y0 - .5 <= c and c + height <= y1 + .5
+                            and all(c + height <= a or c >= b for a, b in others)), below)
             taken.append((top, top + height))
+            side = line_sides(s.position)[i]
             x = x0 if side == 'left' else x1 - g.width if side == 'right' else x0 + (x1 - x0 - g.width) / 2
             placed.append((g, (x, top + g.ascent)))
         return placed
@@ -403,7 +502,7 @@ class Renderer:
                 if not alpha:
                     continue
                 colors = (palette_colors(project, line.palette, base) if line.palette else
-                          cue_colors(project, cue, t - cue.start, base))
+                          cue_colors(project, cue, t - cue.start, base, self.base_palette(project, cue)))
                 # Smaller text: the outline shrinks in proportion so the letters stay readable.
                 colors['outline_width'] *= min(1.0, s.sub_size / max(1, s.size))
                 style = replace(base, **colors)

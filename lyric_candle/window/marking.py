@@ -90,6 +90,8 @@ class MarkingMixin:
     def follow_time_selection(self, value):
         if self.zoom.isChecked() or not self.link_selection.isChecked() or self.loading or self._following_selection:
             return
+        if self.tabs.currentWidget() is getattr(self, 'sub_tab', None):
+            return  # Editing a phrase's sub-lines: they may outlive it, so playback keeps that phrase.
         selected = self.selected_cue()
         if selected is not None and selected.uid == self._pinned_uid and not selected.timed:
             return  # A provisional phrase chosen by hand stays the target while it plays elsewhere.

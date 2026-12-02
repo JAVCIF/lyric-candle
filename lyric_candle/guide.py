@@ -58,8 +58,9 @@ entre partes (<code>vuel|ve a bri|llar</code>). <b>Repetir en frases</b> marca l
 <li><b>Estimar tiempos</b> reparte por texto; <b>Ajustar a ataques del audio</b> acerca cada marca al golpe más cercano
 (puede seguir instrumentos: verifica escuchando). Doble clic en <b>Parte</b> reproduce desde ahí.</li>
 <li>En <b>Efectos</b>: 1 · Repintado, 2 · Desvanecimiento o 3 · Avanzado (énfasis por sílaba con color, subida y escala). <b>Aplicación → Por pista</b> configura el original y la traducción por separado.</li>
-<li>En <b>Paletas</b> creas colores para verso, coro… y los asignas a frases; su línea de tiempo marca rangos
-(<b>Inicio aquí</b> / <b>Fin aquí</b>) donde la frase cambia de paleta y después vuelve a la suya.</li>
+<li>En <b>Paletas</b> creas colores para verso, coro… y los asignas a frases. Su línea de tiempo marca rangos
+(<b>Inicio aquí</b> / <b>Fin aquí</b>) desde donde la frase cambia de paleta hasta que termina; <b>Color por selección</b>
+pinta solo unas letras («die» en rojo) o cambia de paleta desde ahí en adelante.</li>
 <li>En <b>Subfrases</b>: coros o voces de fondo como barras en el tiempo, cada parte junto a su línea, más chicas y entre paréntesis.</li>
 <li>En <b>Keyframes</b> defines cuándo llega cada frase a cada % de su animación: sostener una vocal, acelerar el final…
 <b>Bloquear tiempo (X)</b> o <b>Bloquear avance (Y)</b> limitan el arrastre de los puntos.</li>
@@ -162,8 +163,9 @@ between parts (<code>shi|ning a|gain</code>). <b>Repeat in lines</b> marks the s
 <li><b>Estimate timings</b> spreads them by text; <b>Snap marks to audio attacks</b> moves each mark to the nearest hit
 (it can follow instruments: check by ear). Double-click a <b>Part</b> to play from there.</li>
 <li>In <b>Effects</b>: 1 · Repaint, 2 · Fade or 3 · Advanced (per-syllable emphasis with color, lift and scale). <b>Applies to → Per track</b> sets the original and the translation separately.</li>
-<li>In <b>Palettes</b> you create colours for verse, chorus… and assign them to lines; its timeline marks ranges
-(<b>Start here</b> / <b>End here</b>) where the line switches palette and then goes back to its own.</li>
+<li>In <b>Palettes</b> you create colours for verse, chorus… and assign them to lines. Its timeline marks ranges
+(<b>Start here</b> / <b>End here</b>) from which the line switches palette until it ends; <b>Colour by selection</b>
+colours just some letters ("die" in red) or switches palette from there on.</li>
 <li>In <b>Sub-lines</b>: choruses or backing vocals as bars in time, each part by its own line, smaller and in parentheses.</li>
 <li>In <b>Keyframes</b> you decide when a line reaches each % of its animation: hold a vowel, speed up the end…
 <b>Lock time (X)</b> or <b>Lock progress (Y)</b> restrict how points are dragged.</li>

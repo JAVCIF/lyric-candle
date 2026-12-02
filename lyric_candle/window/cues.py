@@ -26,6 +26,7 @@ from ..model import (
     show_breaks,
     time_text,
 )
+from ..render import phrase_bases
 
 
 class CueEditorMixin:
@@ -83,8 +84,11 @@ class CueEditorMixin:
         old_row = self.table.currentRow()
         try:
             self.table.setRowCount(len(self.project.cues))
+            bases = phrase_bases(self.project)
             for i, cue in enumerate(self.project.cues):
-                block = self.palette_name(cue.palette)
+                # Its own block, or «→ name» when it inherits a «from here on» colour mark.
+                block = self.palette_name(cue.palette) if cue.palette else (
+                    f'→ {self.palette_name(bases[cue.uid])}' if bases[cue.uid] else '')
                 if cue.subs:
                     block = f'{block} ↳{len(cue.subs)}'.strip()
                 values = [str(i+1), time_text(cue.start), time_text(cue.end), show_breaks(cue.original),
@@ -250,15 +254,16 @@ class CueEditorMixin:
                 self.record()
                 setattr(cue, track, value)
                 cue.spans(track).clear()
+                cue.color_marks = [m for m in cue.color_marks if m.track != track]
             self.changed(tables=True, panels=True)
         except ValueError as exc:
             self.statusBar().showMessage(str(exc), 6000)
             self.refresh_table()
 
     def confirm_clear_spans(self, cue, track):
-        if not cue.spans(track):
+        if not cue.spans(track) and not any(m.track == track for m in cue.color_marks):
             return True
-        return QMessageBox.question(self, tr('Cambiar texto'), tr('Este texto tiene marcas de sílabas. Cambiarlo eliminará sus marcas. ¿Continuar?'),
+        return QMessageBox.question(self, tr('Cambiar texto'), tr('Este texto tiene marcas de sílabas o de color. Cambiarlo las eliminará. ¿Continuar?'),
                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
     def apply_text(self):
@@ -281,6 +286,7 @@ class CueEditorMixin:
             for track, value in changes.items():
                 setattr(cue, track, value)
                 cue.spans(track).clear()
+                cue.color_marks = [m for m in cue.color_marks if m.track != track]
             self.changed(tables=True, panels=True)
         else:
             self.load_text_editors(cue)

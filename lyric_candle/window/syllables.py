@@ -37,7 +37,7 @@ from ..model import (
     split_spans,
     time_text,
 )
-from ..widgets import Preview
+from ..widgets import Preview, RangeTimeline, TimelineBar
 
 
 class SyllableMixin:
@@ -88,6 +88,14 @@ class SyllableMixin:
         self.span_table.itemChanged.connect(self.span_cell_changed)
         self.span_table.cellDoubleClicked.connect(self.span_double_click)
         layout.addWidget(self.span_table)
+        self.span_timeline = RangeTimeline(2)
+        self.span_timeline.empty_text = tr('Sin marcas: selecciona letras y pulsa «Marcar selección».')
+        self.span_timeline.seekRequested.connect(self.seek)
+        self.span_timeline.barSelected.connect(self.span_bar_selected)
+        self.span_timeline.barChanged.connect(self.span_bar_changed)
+        layout.addWidget(self.span_timeline)
+        layout.addWidget(self.help_label(tr('Cada marca es una barra sobre el audio de la frase: arrastra sus bordes o muévela '
+                                            'completa para ajustar cuándo empieza y cuánto dura; arrastra la bolita para escuchar.')))
         row = QHBoxLayout()
         for caption, fn in [(tr('Estimar tiempos'), self.auto_spans), (tr('Eliminar marcas'), self.remove_spans)]:
             btn = QPushButton(caption)
@@ -108,6 +116,39 @@ class SyllableMixin:
         layout.addWidget(self.help_label(tr('Estimar reparte por texto. Ajustar al audio busca ataques cercanos: puede seguir instrumentos. No detecta voz ni separa sílabas. Doble clic en una parte: reproducir su momento.')))
         layout.addStretch()
         return scroll
+
+    def span_bar_selected(self, index):
+        if 0 <= index < self.span_table.rowCount():
+            self.span_table.selectRow(index)
+
+    def span_bar_changed(self, index, start, end):
+        cue = self.selected_cue()
+        spans = cue.spans(self.track.currentData() or 'original') if cue else []
+        if not 0 <= index < len(spans):
+            return
+        span = spans[index]
+        self.record()
+        span.start = round(min(max(0.0, start - cue.start), cue.duration - .01), 3)
+        span.finish = round(min(cue.duration, max(span.start + .01, end - cue.start)), 3)
+        self.changed(panels=True)
+        self.span_table.selectRow(index)
+
+    def refresh_span_timeline(self, cue, spans, text):
+        timeline = self.span_timeline
+        timeline.peaks, timeline.audio_duration = self.waveform.peaks, self.waveform.audio_duration
+        timeline.position = self.position
+        if cue is None:
+            timeline.span, timeline.bars = (0.0, 1.0), []
+        else:
+            timeline.span = (cue.start, cue.end)
+            effect = self.project.style.effect_color
+            timeline.bars = [TimelineBar(i % 2, cue.start + span.start, cue.start + span.finish,
+                                         (span.color or effect) if span.enabled else '#55657a',
+                                         show_breaks(text[span.begin:span.end], spaced=False))
+                             for i, span in enumerate(spans)]
+        rows = self.span_table.selectionModel().selectedRows() if self.span_table.selectionModel() else []
+        timeline.selected = rows[0].row() if rows else -1
+        timeline.update()
 
     def refresh_spans(self):
         was_loading = self.loading
@@ -134,6 +175,7 @@ class SyllableMixin:
                     if col == 4 and value:
                         item.setForeground(QColor(value))
                     self.span_table.setItem(row, col, item)
+            self.refresh_span_timeline(cue, spans, text)
         finally:
             self.loading = was_loading
 

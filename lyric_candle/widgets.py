@@ -702,6 +702,7 @@ class RangeTimeline(QWidget):
         self.center_line = False
         self.empty_text = ''
         self._drag = None  # (index, mode, grab time, start, end)
+        self._scrub = False  # Dragging the playhead: seeks continuously.
         self.setMouseTracking(True)
         self.set_lanes(lanes)
 
@@ -749,11 +750,15 @@ class RangeTimeline(QWidget):
                 extent = peak * body.height() * .45
                 p.drawLine(QPointF(x, mid - extent), QPointF(x, mid + extent))
         p.setPen(QColor('#93a5bf'))
-        for i in range(5):
-            t = lo + (hi - lo) * i / 4
-            x = self.width() * i / 4
-            p.drawText(QRectF(max(2, min(self.width() - 78, x - (39 if 0 < i < 4 else 0))), 2, 78, 18),
-                       Qt.AlignmentFlag.AlignCenter if 0 < i < 4 else Qt.AlignmentFlag.AlignLeft, time_text(t))
+        labels = []
+        for i in range(5):  # Start and end pinned to the edges; a label that would overlap is skipped.
+            left = 2 if i == 0 else self.width() - 80 if i == 4 else self.width() * i / 4 - 39
+            labels.append((left, lo + (hi - lo) * i / 4))
+        drawn = []
+        for left, t in (labels[0], labels[4], *labels[1:4]):
+            if all(left + 78 <= a or left >= a + 78 for a in drawn):
+                drawn.append(left)
+                p.drawText(QRectF(left, 2, 78, 18), Qt.AlignmentFlag.AlignCenter, time_text(t))
         if self.center_line:
             y = self.lane_rect(0).center().y()
             p.setPen(QPen(QColor('#3e5675'), 2))
@@ -808,14 +813,17 @@ class RangeTimeline(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         point = event.position()
-        index, mode = self.hit(point)
         t = self.x_time(point.x())
+        on_playhead = abs(point.x() - self.time_x(self.position)) <= self.EDGE
+        index, mode = (-1, None) if on_playhead else self.hit(point)
         if index >= 0:
             self.selected = index
             self.barSelected.emit(index)
             if mode:
                 bar = self.bars[index]
                 self._drag = (index, mode, t, bar.start, bar.end)
+        if mode is None:
+            self._scrub = True  # Empty space, a reference bar or the playhead: drag to scrub.
         if mode in (None, 'move'):
             self.seekRequested.emit(t)
         self.update()
@@ -823,7 +831,13 @@ class RangeTimeline(QWidget):
 
     def mouseMoveEvent(self, event):
         point = event.position()
+        if self._scrub:
+            self.seekRequested.emit(self.x_time(point.x()))
+            return
         if self._drag is None:
+            if abs(point.x() - self.time_x(self.position)) <= self.EDGE:
+                self.setCursor(Qt.CursorShape.SizeHorCursor)
+                return
             _index, mode = self.hit(point)
             self.setCursor(Qt.CursorShape.SizeHorCursor if mode in ('start', 'end') else
                            Qt.CursorShape.OpenHandCursor if mode == 'move' else Qt.CursorShape.ArrowCursor)
@@ -844,6 +858,7 @@ class RangeTimeline(QWidget):
         self.update()
 
     def mouseReleaseEvent(self, event):
+        self._scrub = False
         if self._drag is not None:
             index, _mode, _grab, start, end = self._drag
             self._drag = None

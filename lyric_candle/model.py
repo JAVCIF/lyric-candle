@@ -22,7 +22,9 @@ MODES = ('repaint', 'fade', 'advanced')
 EFFECT_KEYS = ('mode', 'repaint', 'fade', 'crossfade', 'fade_in', 'fade_out', 'effect_color', 'lift', 'scale')
 # Colours a palette (block) replaces; anything else keeps following Design and Effects.
 PALETTE_KEYS = ('fill', 'painted', 'outline', 'outline_width', 'effect_color')
-SUB_POSITIONS = ('below', 'above')
+# auto: below or above, whichever fits without covering a line; below / above: always that side,
+# moving the line in phrases that have sub-lines when there is no room.
+SUB_POSITIONS = ('auto', 'below', 'above')
 COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
 VERSION = '1.3.0-beta'
@@ -85,7 +87,19 @@ class ColorRange:
     start: float = 0.0  # Relative seconds within the cue, like keyframes.
     end: float = 1.0
     palette: str = ''  # Palette uid; '' = the project colours (Design).
-    fade: float = 0.0  # Seconds blending in at the start and back out at the end; 0 = hard cut.
+    fade: float = 0.0  # Seconds blending in (and back out when it releases); 0 = hard cut.
+    release: bool = False  # False: the colour holds until the phrase ends; True: back at the range end.
+
+
+@dataclass
+class ColorMark:
+    """Part of a track's text in another palette (selected like a syllable)."""
+    track: str = 'original'
+    begin: int = 0
+    end: int = 1
+    palette: str = ''  # Palette uid; '' = the project colours (Design).
+    carry: bool = False  # True: the rest of the track and the following phrases keep this palette
+    # until a phrase with its own block or another carrying mark.
 
 
 @dataclass
@@ -97,7 +111,7 @@ class SubLine:
     original: str = ''
     translation: str = ''
     palette: str = ''  # '' = the colours of its phrase at that moment.
-    position: str = ''  # below / above its own line; '' = the general setting.
+    position: str = ''  # auto / below / above; '' = the general setting.
 
     @property
     def duration(self):
@@ -123,6 +137,7 @@ class Cue:
     timed: bool = True
     palette: str = ''  # Palette uid of its block; '' = the project colours.
     color_ranges: list[ColorRange] = field(default_factory=list)
+    color_marks: list[ColorMark] = field(default_factory=list)
     subs: list[SubLine] = field(default_factory=list)
 
     @property
@@ -168,7 +183,7 @@ class Style:
     # global: the settings above for both tracks; track: track_effects[track] overrides EFFECT_KEYS.
     effects_scope: str = 'global'
     track_effects: dict = field(default_factory=dict)
-    sub_position: str = 'below'  # Backing vocals below or above their phrase (flips if they do not fit).
+    sub_position: str = 'auto'  # One of SUB_POSITIONS (centred stacked lines: always outside).
     sub_size: int = 26
     sub_parentheses: bool = True  # Wrap backing vocals in ( ) unless they already are.
     background: str = 'gradient'  # gradient / image / video
@@ -546,8 +561,18 @@ def _check_blocks(project):
             if (_number(stretch.start, 0, 36000) and _number(stretch.end, 0, 36000) and stretch.end > stretch.start
                     and _number(stretch.fade, 0, 60)):
                 stretch.palette = stretch.palette if stretch.palette in seen else ''
+                stretch.release = bool(stretch.release)
                 ranges.append(stretch)
         cue.color_ranges = sorted(ranges, key=lambda c: c.start)
+        marks = []
+        for mark in cue.color_marks:
+            text = getattr(cue, mark.track, None) if mark.track in TRACKS else None
+            if (text is not None and isinstance(mark.begin, int) and isinstance(mark.end, int)
+                    and not isinstance(mark.begin, bool) and 0 <= mark.begin < mark.end <= len(text)):
+                mark.palette = mark.palette if mark.palette in seen else ''
+                mark.carry = bool(mark.carry)
+                marks.append(mark)
+        cue.color_marks = sorted(marks, key=lambda m: (m.track, m.begin))
         cue.subs = [sub for sub in cue.subs
                     if _number(sub.start, 0, 360000) and _number(sub.end, 0, 360000) and sub.end > sub.start
                     and isinstance(sub.original, str) and isinstance(sub.translation, str)]
@@ -561,7 +586,7 @@ def _check_blocks(project):
                                if key in EFFECT_KEYS and valid_effect(key, value)}
                        for track in TRACKS if isinstance(track_effects.get(track), dict)}
     if s.sub_position not in SUB_POSITIONS:
-        s.sub_position = 'below'
+        s.sub_position = 'auto'
     if isinstance(s.sub_size, bool) or not isinstance(s.sub_size, int) or not 8 <= s.sub_size <= 180:
         s.sub_size = 26
     s.sub_parentheses = bool(s.sub_parentheses)
@@ -581,6 +606,7 @@ def from_dict(data, base: Path | None = None, strict=True):
         cp['keyframes'] = [Keyframe(**_filtered(Keyframe, p)) for p in item.get('keyframes', [])]
         cp['timed'] = bool(cp.get('timed', True))
         cp['color_ranges'] = [ColorRange(**_filtered(ColorRange, c)) for c in _dicts(item.get('color_ranges'))]
+        cp['color_marks'] = [ColorMark(**_filtered(ColorMark, c)) for c in _dicts(item.get('color_marks'))]
         cp['subs'] = [SubLine(**_filtered(SubLine, c)) for c in _dicts(item.get('subs'))]
         params['cues'].append(Cue(**cp))
     params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]
