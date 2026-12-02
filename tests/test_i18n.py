@@ -107,7 +107,7 @@ class EnglishInterfaceTests(unittest.TestCase):
             self.assertEqual(leftovers, [])
             self.assertEqual(w.play_button.text(), 'Play')
             self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],
-                             ['Line', 'Syllables', 'Design', 'Effects', 'Keyframes', 'Palettes', 'Sub-lines'])
+                             ['Line', 'Syllables', 'Design', 'Keyframes', 'Palettes', 'Sub-lines', 'Effects'])
             self.assertIn('Line 1: ends after the project.', Project(duration=1, cues=[Cue(end=3)]).problems())
             w.show_help(); APP.processEvents()
             guide = w.help_dialog.findChild(QTextBrowser).toPlainText()

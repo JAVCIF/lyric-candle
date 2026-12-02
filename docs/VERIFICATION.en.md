@@ -1,6 +1,10 @@
-# Verification · 1.3.0-beta
+# Verification · 1.4.0-beta
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
+
+## 1.4.0-beta
+
+34 new tests bring the suite to **272**: per-track effects, palettes and block assignment, colour ranges that hold or return, colour by selection (only this part and carried from here on), sub-lines (timeline editing, the three positions, centred lines, line moves, scope and fonts), the timeline widget (seek, scrub and dragging), the syllable timeline, background scale, and switching media without blocking. They ran together with the affected existing modules (rendering, marking, keyframes, line breaks, ProRes, text area, positions, i18n, theme, step buttons, video base, full screen) on Python 3.13 + PySide6 6.10.3. Ruff and the documentation link check pass. The full suite runs in CI on every supported pair before the release is published.
 
 ## 1.3.0-beta
 

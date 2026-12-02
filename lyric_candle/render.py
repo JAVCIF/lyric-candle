@@ -344,15 +344,17 @@ class Renderer:
 
     @staticmethod
     def sub_row(style, line, track, index):
-        """(geometry, gap) of one part of a sub-line, or None when that part has no text."""
+        """(geometry, gap) of one part of a sub-line, or None when that part has no text or the
+        sub-line goes only with the other line."""
         text = getattr(line, track).strip()
-        if not text:
+        if not text or line.tracks not in ('both', track):
             return None
         if style.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
             text = f'({text})'
         size = style.sub_size if index == 0 else max(8, round(style.sub_size * style.secondary_size / max(1, style.size)))
         side = line_sides(style.position)[index]
-        return geometry(text, style.font, size, (), side), max(3.0, size * .25)
+        font = line.font or style.sub_font or style.font
+        return geometry(text, font, size, (), side), max(3.0, size * .25)
 
     def overflow(self, project, cue):
         """True when a line is wider than the text area or the lines do not fit in its height."""

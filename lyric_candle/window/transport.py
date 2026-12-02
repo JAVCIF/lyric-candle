@@ -282,10 +282,38 @@ class TransportMixin:
             self.adopt_duration = False
             self.changed(panels=True)
 
+    def abort_video_prime(self):
+        """Stop a muted warm-up play for the paused frame (before switching sources)."""
+        if not self._warming_video:
+            return
+        self._warming_video = False
+        self.prime_timer.stop()
+        self.player.pause()
+        self.audio.setMuted(self._prime_mute_before)
+
+    def retire_wave_job(self):
+        """Cancel the waveform job without blocking the window: it finishes on its own and its
+        result is ignored (each job reports with its own generation)."""
+        job, self.wave_job = self.wave_job, None
+        if job is None:
+            return
+        if job.isRunning():
+            job.cancel()
+            self.retired_wave_jobs.append(job)
+            job.finished.connect(lambda job=job: self.wave_job_finished(job))
+        else:
+            job.deleteLater()
+
+    def wave_job_finished(self, job):
+        if job in self.retired_wave_jobs:
+            self.retired_wave_jobs.remove(job)
+        job.deleteLater()
+
     def set_media_source(self, force=False, position=None):
         if self.loaded_media == self.project.media and not force:
             return
         self.pause()
+        self.abort_video_prime()
         self.cancel_still_frames()
         self._source_generation += 1
         generation = self._source_generation
@@ -302,15 +330,17 @@ class TransportMixin:
         old_sink.deleteLater()
         self.waveform.peaks = []
         self.waveform.hint = tr('Preparando forma de onda…') if self.project.media else tr('Sin audio: puedes probar los efectos con el reloj de vista previa.')
-        if self.wave_job and self.wave_job.isRunning():
-            self.wave_job.cancel()
-            self.wave_job.wait(3000)
+        self.waveform.audio_duration = 0
+        self.retire_wave_job()
+        # Stop before switching: the old decoder is released before the new one opens.
+        self.player.stop()
         if self.project.media and Path(self.project.media).is_file():
             self.player.setSource(QUrl.fromLocalFile(self.project.media))
             self.wave_job = WaveWorker(self.project.media, self)
-            source = self.project.media
-            self.wave_job.ready.connect(lambda peaks, duration, expected=source: self.wave_ready(peaks, duration) if self.project.media == expected else None)
-            self.wave_job.failed.connect(lambda message, expected=source: self.wave_failed(message) if self.project.media == expected else None)
+            self.wave_job.ready.connect(lambda peaks, duration, gen=generation: self.wave_ready(peaks, duration)
+                                        if gen == self._source_generation else None)
+            self.wave_job.failed.connect(lambda message, gen=generation: self.wave_failed(message)
+                                         if gen == self._source_generation else None)
             self.wave_job.start()
         else:
             self._pending_player_seek = None
@@ -325,6 +355,9 @@ class TransportMixin:
         self.waveform.peaks = peaks
         self.waveform.audio_duration = duration
         self.waveform.update()
+        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline):
+            timeline.peaks, timeline.audio_duration = peaks, duration
+            timeline.update()
 
     def wave_failed(self, message):
         self.waveform.hint = message

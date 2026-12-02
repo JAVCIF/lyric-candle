@@ -45,6 +45,9 @@ class MarkingMixin:
         self._pinned_uid = None
         self._hand_uid = None
         self._started_uid = None
+        # Palettes / Sub-lines tabs: selections of the previous project.
+        self.range_index = self.sub_index = self.color_mark_index = -1
+        self.pending_range = None
 
     def update_mark_target(self):
         """▶ in the # column of the Ctrl+M target; cheap, so it runs every tick."""

@@ -1,4 +1,8 @@
-# Verificación · 1.3.0-beta
+# Verificación · 1.4.0-beta
+
+## 1.4.0-beta
+
+34 pruebas nuevas llevan la suite a **272**: efectos por pista, paletas y asignación de bloques, rangos de color que se sostienen o regresan, color por selección (solo esta parte y desde aquí en adelante), subfrases (edición en línea de tiempo, las tres posiciones, líneas centradas, corrimiento de líneas, alcance y fuentes), el widget de línea de tiempo (saltar, arrastrar la bolita y arrastrar barras), la línea de tiempo de sílabas, la escala del fondo y el cambio de medio sin bloquear. Se ejecutaron junto con los módulos existentes afectados (render, marcado, keyframes, saltos de línea, ProRes, zona de texto, posiciones, i18n, tema, botones de paso, video base, pantalla completa) en Python 3.13 + PySide6 6.10.3. Pasan Ruff y la comprobación de enlaces de la documentación. La suite completa corre en CI en todas las parejas soportadas antes de publicar el release.
 
 ## 1.3.0-beta
 

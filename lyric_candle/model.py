@@ -27,7 +27,7 @@ PALETTE_KEYS = ('fill', 'painted', 'outline', 'outline_width', 'effect_color')
 SUB_POSITIONS = ('auto', 'below', 'above')
 COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
-VERSION = '1.3.0-beta'
+VERSION = '1.4.0-beta'
 FORMAT = 'lyric-candle'
 SCHEMA = 2
 
@@ -112,6 +112,8 @@ class SubLine:
     translation: str = ''
     palette: str = ''  # '' = the colours of its phrase at that moment.
     position: str = ''  # auto / below / above; '' = the general setting.
+    tracks: str = 'both'  # Lines it goes with: both, or only original / translation.
+    font: str = ''  # '' = the sub-line font of Design (or the lyrics font).
 
     @property
     def duration(self):
@@ -186,6 +188,7 @@ class Style:
     sub_position: str = 'auto'  # One of SUB_POSITIONS (centred stacked lines: always outside).
     sub_size: int = 26
     sub_parentheses: bool = True  # Wrap backing vocals in ( ) unless they already are.
+    sub_font: str = ''  # '' = the same font as the lyrics.
     background: str = 'gradient'  # gradient / image / video
     background_color: str = '#101928'
     background_fit: str = 'fit'  # One of BACKGROUND_FITS.
@@ -579,6 +582,8 @@ def _check_blocks(project):
         for sub in cue.subs:
             sub.palette = sub.palette if sub.palette in seen else ''
             sub.position = sub.position if sub.position in SUB_POSITIONS else ''
+            sub.tracks = sub.tracks if sub.tracks in ('both', *TRACKS) else 'both'
+            sub.font = sub.font[:120] if isinstance(sub.font, str) else ''
     if s.effects_scope not in ('global', 'track'):
         s.effects_scope = 'global'
     track_effects = s.track_effects if isinstance(s.track_effects, dict) else {}
@@ -590,6 +595,7 @@ def _check_blocks(project):
     if isinstance(s.sub_size, bool) or not isinstance(s.sub_size, int) or not 8 <= s.sub_size <= 180:
         s.sub_size = 26
     s.sub_parentheses = bool(s.sub_parentheses)
+    s.sub_font = s.sub_font[:120] if isinstance(s.sub_font, str) else ''
 
 
 def from_dict(data, base: Path | None = None, strict=True):

@@ -2,9 +2,11 @@
 Sub-lines tab (backing vocals on a timeline)."""
 from __future__ import annotations
 
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFontComboBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -455,6 +457,12 @@ class BlocksMixin:
         self.sub_info.setWordWrap(True)
         box.addWidget(self.sub_info)
         form = QFormLayout()
+        self.sub_tracks = QComboBox()
+        for label, data in ((tr('Original y traducción'), 'both'), (tr('Solo el original'), 'original'),
+                            (tr('Solo la traducción'), 'translation')):
+            self.sub_tracks.addItem(label, data)
+        self.sub_tracks.currentIndexChanged.connect(lambda: self.set_sub_value('tracks', self.sub_tracks.currentData()))
+        form.addRow(tr('Se aplica a'), self.sub_tracks)
         self.sub_original = QLineEdit()
         self.sub_original.editingFinished.connect(lambda: self.set_sub_value('original', self.sub_original.text()))
         form.addRow(tr('Original'), self.sub_original)
@@ -471,6 +479,9 @@ class BlocksMixin:
         self.sub_palette = QComboBox()
         self.sub_palette.currentIndexChanged.connect(lambda: self.set_sub_value('palette', self.sub_palette.currentData() or ''))
         form.addRow(tr('Colores'), self.sub_palette)
+        self.sub_font_own, self.sub_font_combo = self.font_choice(
+            tr('Fuente propia'), lambda family: self.set_sub_value('font', family))
+        form.addRow(self.sub_font_own, self.sub_font_combo)
         box.addLayout(form)
         box.addWidget(self.help_label(tr('La barra de arriba es la frase; cada subfrase tiene su propia barra. Arrastra sus '
                                          'bordes o muévela completa para ajustar cuándo aparece y cuánto dura; puede seguir '
@@ -488,6 +499,9 @@ class BlocksMixin:
         size.valueChanged.connect(lambda v: self.set_style('sub_size', int(v)))
         self.style_controls['sub_size'] = size
         form.addRow(tr('Tamaño'), size)
+        self.sub_style_font_own, self.sub_style_font = self.font_choice(
+            tr('Otra fuente'), lambda family: self.set_style('sub_font', family))
+        form.addRow(self.sub_style_font_own, self.sub_style_font)
         parentheses = QCheckBox(tr('Entre paréntesis'))
         parentheses.toggled.connect(lambda v: self.set_style('sub_parentheses', v))
         self.style_controls['sub_parentheses'] = parentheses
@@ -500,6 +514,19 @@ class BlocksMixin:
         layout.addWidget(group)
         layout.addStretch()
         return scroll
+
+    def font_choice(self, caption, apply):
+        """Checkbox + font list: unticked → '' (the default font); ticked → the chosen family."""
+        check = QCheckBox(caption)
+        combo = QFontComboBox()
+        check.toggled.connect(lambda on: None if self.loading else apply(combo.currentFont().family() if on else ''))
+        combo.currentFontChanged.connect(lambda font: None if self.loading or not check.isChecked() else apply(font.family()))
+        return check, combo
+
+    def show_font_choice(self, check, combo, family, fallback):
+        check.setChecked(bool(family))
+        combo.setCurrentFont(QFont(family or fallback))
+        combo.setEnabled(bool(family))
 
     def current_sub(self):
         cue = self.selected_cue()
@@ -681,18 +708,30 @@ class BlocksMixin:
             bars = [TimelineBar(0, cue.start, cue.end, PHRASE_BAR, tr('Frase {0} · {1}').format(index + 1, text), False)]
             for lane, line in enumerate(cue.subs, start=1):
                 color = self.palette_swatch(line.palette) if line.palette else SUB_BAR
-                bars.append(TimelineBar(lane, line.start, line.end, color, line.original or line.translation or tr('(sin texto)')))
+                text = line.translation if line.tracks == 'translation' else line.original if line.tracks == 'original' else (
+                    line.original or line.translation)
+                bars.append(TimelineBar(lane, line.start, line.end, color, text or tr('(sin texto)')))
             timeline.bars = bars
             timeline.set_lanes(len(bars))
             if not 0 <= self.sub_index < len(cue.subs):
                 self.sub_index = 0 if cue.subs else -1
         timeline.selected = self.sub_index + 1 if self.sub_index >= 0 else -1
         timeline.update()
+        s = self.project.style
+        self.show_font_choice(self.sub_style_font_own, self.sub_style_font, s.sub_font, s.font)
         line = self.current_sub()
         self.fill_palette_combo(self.sub_palette, line.palette if line else '', tr('Colores de la frase'))
+        self.sub_tracks.setCurrentIndex(max(0, self.sub_tracks.findData(line.tracks if line else 'both')))
+        self.show_font_choice(self.sub_font_own, self.sub_font_combo, line.font if line else '', s.sub_font or s.font)
         self.sub_position_combo.setCurrentIndex(max(0, self.sub_position_combo.findData(line.position if line else '')))
-        for widget in (self.sub_original, self.sub_translation, self.sub_palette, self.sub_position_combo):
+        for widget in (self.sub_original, self.sub_translation, self.sub_palette, self.sub_position_combo,
+                       self.sub_tracks, self.sub_font_own):
             widget.setEnabled(line is not None)
+        if line is not None:
+            self.sub_original.setEnabled(line.tracks in ('both', 'original'))
+            self.sub_translation.setEnabled(line.tracks in ('both', 'translation'))
+        else:
+            self.sub_font_combo.setEnabled(False)
         if line is not None:
             if not self.sub_original.hasFocus():
                 self.sub_original.setText(line.original)

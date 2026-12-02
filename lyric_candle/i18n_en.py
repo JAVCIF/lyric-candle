@@ -284,6 +284,12 @@ EN = {
     'Vista previa en pantalla completa (F11 o doble clic). Espacio reproduce o pausa; Esc vuelve.':
         'Full-screen preview (F11 or double-click). Space plays or pauses; Esc returns.',
     'Pantalla completa': 'Full screen',
+    'Original y traducción': 'Original and translation',
+    'Solo el original': 'Only the original',
+    'Solo la traducción': 'Only the translation',
+    'Se aplica a': 'Goes with',
+    'Fuente propia': 'Own font',
+    'Otra fuente': 'Another font',
     'Alcance': 'Scope',
     'Ambas debajo de su línea': 'Both below their line',
     'Ambas encima de su línea': 'Both above their line',

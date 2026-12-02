@@ -116,7 +116,7 @@ class WindowTests(unittest.TestCase):
         w.set_style('layout', 'one'); self.assertFalse(gap.isEnabled())
 
     def drag_point(self, dx, dy):
-        curve = self.w.keyframe_curve; self.w.tabs.setCurrentIndex(4); APP.processEvents()
+        curve = self.w.keyframe_curve; self.w.tabs.setCurrentIndex(3); APP.processEvents()
         point = self.w.project.cues[0].keyframes[0]
         start = curve.point_xy(point.time, point.progress).toPoint()
         QTest.mousePress(curve, Qt.MouseButton.LeftButton, pos=start)

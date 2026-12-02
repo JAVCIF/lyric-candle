@@ -154,7 +154,7 @@ class LinkedEditorTests(unittest.TestCase):
         self.assertAlmostEqual(w.project.cues[0].keyframes[0].time,1+5/3)
         self.assertFalse(any('keyframes' in e for e in w.project.problems()))
     def test_graph_double_click_adds_and_drag_moves_point(self):
-        w=self.w;w.tabs.setCurrentIndex(4);APP.processEvents()
+        w=self.w;w.tabs.setCurrentIndex(3);APP.processEvents()
         curve=w.keyframe_curve
         pos=curve.point_xy(1,.3).toPoint();QTest.mouseDClick(curve,Qt.MouseButton.LeftButton,pos=pos);APP.processEvents()
         self.assertEqual(len(w.project.cues[0].keyframes),1)

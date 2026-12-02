@@ -82,6 +82,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.future = []
         self.export_job = None
         self.wave_job = None
+        self.retired_wave_jobs = []  # Cancelled waveform jobs still finishing; never waited on in the UI thread.
         self.export_dialog = None
         self.loaded_media = ''
         self.adopt_duration = False
@@ -297,11 +298,11 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.tabs.addTab(self.make_cue_panel(), tr('Frase'))
         self.tabs.addTab(self.make_span_panel(), tr('Sílabas'))
         self.tabs.addTab(self.make_style_panel(), tr('Diseño'))
-        self.tabs.addTab(self.make_effect_panel(), tr('Efectos'))
         self.tabs.addTab(self.make_keyframe_panel(), tr('Keyframes'))
         self.tabs.addTab(self.make_palette_panel(), tr('Paletas'))
         self.sub_tab = self.make_sub_panel()
         self.tabs.addTab(self.sub_tab, tr('Subfrases'))
+        self.tabs.addTab(self.make_effect_panel(), tr('Efectos'))
         self.splitter.addWidget(self.tabs)
         self.splitter.setSizes([1070, 390])
         self.statusBar().showMessage(tr('Demo lista. Carga tu medio e importa la letra para comenzar.'))
@@ -530,11 +531,12 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         if not self.confirm_unsaved():
             event.ignore()
             return
-        if self.wave_job and self.wave_job.isRunning():
-            self.wave_job.cancel()
-            if not self.wave_job.wait(4000):
-                event.ignore()
-                return
+        for job in [self.wave_job, *self.retired_wave_jobs]:
+            if job is not None and job.isRunning():
+                job.cancel()
+                if not job.wait(4000):
+                    event.ignore()
+                    return
         self.cancel_still_frames()
         for job in tuple(self.still_jobs):
             if job.isRunning() and not job.wait(4000):

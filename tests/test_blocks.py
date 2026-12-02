@@ -24,6 +24,7 @@ from lyric_candle.model import (
     text_area,
     to_dict,
 )
+from lyric_candle import render as render_module
 from lyric_candle.render import Renderer, cue_colors, mark_palette, phrase_bases, track_style
 from lyric_candle.widgets import RangeTimeline, TimelineBar
 
@@ -221,6 +222,24 @@ class RenderTests(unittest.TestCase):
                 self.assertLessEqual(parts[0][1], mains[0][0])   # Above the original.
                 self.assertGreaterEqual(parts[1][0], mains[1][1])  # Below the translation.
 
+    def test_sub_line_only_on_one_line_and_its_own_font(self):
+        p = song(position='left_split')
+        line = SubLine(start=0, end=2, original='ah', translation='oh', tracks='translation')
+        p.cues[0].subs = [line]
+        r = Renderer()
+        parts = r.sub_layout(p, p.cues[0], line)
+        self.assertEqual(len(parts), 1)
+        self.assertGreater(parts[0][1][1], track_box(p, 0)[1])  # By the translation, not by the original.
+        families = []
+        real = render_module.geometry
+        with mock.patch.object(render_module, 'geometry', side_effect=lambda *a, **k: (families.append(a[1]), real(*a, **k))[1]):
+            Renderer.sub_row(p.style, line, 'translation', 1)
+            p.style.sub_font = 'Serif'
+            Renderer.sub_row(p.style, line, 'translation', 1)
+            line.font = 'Monospace'
+            Renderer.sub_row(p.style, line, 'translation', 1)
+        self.assertEqual(families, [p.style.font, 'Serif', 'Monospace'])
+
     def test_sub_line_outlives_the_phrase(self):
         p = song(layout='one', position='center')
         line = SubLine(start=1, end=9, original='ah ah')
@@ -288,7 +307,7 @@ class WindowTests(unittest.TestCase):
 
     def test_tabs(self):
         w = self.w
-        self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())][-2:], ['Paletas', 'Subfrases'])
+        self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())][-3:], ['Paletas', 'Subfrases', 'Efectos'])
 
     def test_effects_per_track(self):
         w = self.w
@@ -429,6 +448,23 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(cue.subs, [])
         w.undo()
         self.assertEqual(len(w.project.cues[0].subs), 1)
+
+    def test_sub_line_scope_and_fonts_in_the_tab(self):
+        w = self.w
+        w.add_sub()
+        line = w.project.cues[0].subs[0]
+        w.sub_tracks.setCurrentIndex(w.sub_tracks.findData('original'))
+        self.assertEqual(line.tracks, 'original')
+        self.assertFalse(w.sub_translation.isEnabled())
+        self.assertTrue(w.sub_original.isEnabled())
+        w.sub_font_own.setChecked(True)
+        self.assertEqual(line.font, w.sub_font_combo.currentFont().family())
+        w.sub_font_own.setChecked(False)
+        self.assertEqual(line.font, '')
+        w.sub_style_font_own.setChecked(True)
+        self.assertEqual(w.project.style.sub_font, w.sub_style_font.currentFont().family())
+        w.undo()
+        self.assertEqual(w.project.style.sub_font, '')
 
     def test_offset_moves_sub_lines_and_marking_ignores_them(self):
         w = self.w
