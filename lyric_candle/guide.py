@@ -57,7 +57,9 @@ automático los ignora hasta que los marcas o editas.</p>
 entre partes (<code>vuel|ve a bri|llar</code>). <b>Repetir en frases</b> marca la misma parte en toda la canción.</li>
 <li><b>Estimar tiempos</b> reparte por texto; <b>Ajustar a ataques del audio</b> acerca cada marca al golpe más cercano
 (puede seguir instrumentos: verifica escuchando). Doble clic en <b>Parte</b> reproduce desde ahí.</li>
-<li>En <b>Efectos</b>: 1 · Repintado, 2 · Desvanecimiento o 3 · Avanzado (énfasis por sílaba con color, subida y escala).</li>
+<li>En <b>Efectos</b>: 1 · Repintado, 2 · Desvanecimiento o 3 · Avanzado (énfasis por sílaba con color, subida y escala). <b>Aplicación → Por pista</b> configura el original y la traducción por separado.</li>
+<li><b>Paletas por bloques</b> (Diseño) dan colores propios a verso, coro…; se asignan en <b>Frase → Bloque y colores</b>. En <b>Keyframes → Cambios de paleta</b> la línea cambia de colores a media frase, con corte seco o fundido.</li>
+<li><b>Frase → Subfrases</b>: coros o voces de fondo con sus propios tiempos y texto, más chicos y entre paréntesis junto a su frase.</li>
 <li>En <b>Keyframes</b> defines cuándo llega cada frase a cada % de su animación: sostener una vocal, acelerar el final…
 <b>Bloquear tiempo (X)</b> o <b>Bloquear avance (Y)</b> limitan el arrastre de los puntos.</li>
 </ul>
@@ -158,7 +160,9 @@ until you mark or edit them.</p>
 between parts (<code>shi|ning a|gain</code>). <b>Repeat in lines</b> marks the same part across the song.</li>
 <li><b>Estimate timings</b> spreads them by text; <b>Snap marks to audio attacks</b> moves each mark to the nearest hit
 (it can follow instruments: check by ear). Double-click a <b>Part</b> to play from there.</li>
-<li>In <b>Effects</b>: 1 · Repaint, 2 · Fade or 3 · Advanced (per-syllable emphasis with color, lift and scale).</li>
+<li>In <b>Effects</b>: 1 · Repaint, 2 · Fade or 3 · Advanced (per-syllable emphasis with color, lift and scale). <b>Applies to → Per track</b> sets the original and the translation separately.</li>
+<li><b>Block palettes</b> (Design) give verse, chorus… their own colours; assign them in <b>Line → Block and colours</b>. In <b>Keyframes → Palette changes</b> a line switches colours mid-way, with a hard cut or a blend.</li>
+<li><b>Line → Sub-lines</b>: choruses or backing vocals with their own timing and text, smaller and in parentheses next to their line.</li>
 <li>In <b>Keyframes</b> you decide when a line reaches each % of its animation: hold a vowel, speed up the end…
 <b>Lock time (X)</b> or <b>Lock progress (Y)</b> restrict how points are dragged.</li>
 </ul>

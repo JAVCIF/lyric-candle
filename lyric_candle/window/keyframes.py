@@ -85,6 +85,7 @@ class KeyframeMixin:
         layout.addLayout(row)
         layout.addWidget(self.help_label(tr('Los extremos 0% y 100% son automáticos: siguen «Repintar desde / Hasta» en Frase. Edita los puntos interiores en la tabla o arrástralos. Doble clic en el gráfico agrega un punto.')))
         layout.addWidget(self.help_label(tr('Ejemplo: +1.0 s → 40%; +2.5 s → 40%; final +3.0 s → 100%. Sostiene entre 1.0 y 2.5 s y completa el resto en 0.5 s. La curva se comparte entre original y traducción.')))
+        layout.addWidget(self.make_color_change_group())
         layout.addStretch()
         return scroll
 

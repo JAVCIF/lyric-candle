@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import tempfile
 import uuid
 from dataclasses import asdict, dataclass, field, fields
@@ -15,6 +16,14 @@ EXPORT_FORMATS = ('mp4', 'source', 'prores_alpha')
 # Background image/video scaling: whole picture with bars, crop to fill the canvas, or stretch.
 BACKGROUND_FITS = ('fit', 'fill', 'stretch')
 SIDES = ('margin_left', 'margin_top', 'margin_right', 'margin_bottom')
+TRACKS = ('original', 'translation')
+MODES = ('repaint', 'fade', 'advanced')
+# Animation settings that «Por pista» can set separately for the original and the translation.
+EFFECT_KEYS = ('mode', 'repaint', 'fade', 'crossfade', 'fade_in', 'fade_out', 'effect_color', 'lift', 'scale')
+# Colours a palette (block) replaces; anything else keeps following Design and Effects.
+PALETTE_KEYS = ('fill', 'painted', 'outline', 'outline_width', 'effect_color')
+SUB_POSITIONS = ('below', 'above')
+COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
 VERSION = '1.3.0-beta'
 FORMAT = 'lyric-candle'
@@ -59,6 +68,41 @@ class Keyframe:
 
 
 @dataclass
+class Palette:
+    """Named colour set for a block of phrases (verse, chorus...)."""
+    uid: str = field(default_factory=lambda: uuid.uuid4().hex)
+    name: str = 'Bloque'
+    fill: str = '#f1f4ff'
+    painted: str = '#63b8ff'
+    outline: str = '#17243f'
+    outline_width: float = 2.5
+    effect_color: str = '#ffe49c'
+
+
+@dataclass
+class ColorChange:
+    """Mid-phrase switch to another palette."""
+    time: float = 0.0  # Relative seconds within the cue, like keyframes.
+    palette: str = ''  # Palette uid; '' = the project colours (Design).
+    fade: float = 0.0  # Seconds blending from the previous colours; 0 = instant.
+
+
+@dataclass
+class SubLine:
+    """Backing vocal shown with its phrase but on its own timing (absolute seconds)."""
+    uid: str = field(default_factory=lambda: uuid.uuid4().hex)
+    start: float = 0.0
+    end: float = 2.0
+    original: str = ''
+    translation: str = ''
+    palette: str = ''  # '' = the colours of its phrase at that moment.
+
+    @property
+    def duration(self):
+        return self.end - self.start
+
+
+@dataclass
 class Cue:
     uid: str = field(default_factory=lambda: uuid.uuid4().hex)
     start: float = 0.0
@@ -75,6 +119,9 @@ class Cue:
     # False while start/end are only a placeholder (imported lyrics, a new phrase). Marking or
     # editing either boundary confirms them. Provisional phrases never drive linked navigation.
     timed: bool = True
+    palette: str = ''  # Palette uid of its block; '' = the project colours.
+    color_changes: list[ColorChange] = field(default_factory=list)
+    subs: list[SubLine] = field(default_factory=list)
 
     @property
     def duration(self):
@@ -116,6 +163,12 @@ class Style:
     effect_color: str = '#ffe49c'
     lift: float = 15.0
     scale: float = 1.22
+    # global: the settings above for both tracks; track: track_effects[track] overrides EFFECT_KEYS.
+    effects_scope: str = 'global'
+    track_effects: dict = field(default_factory=dict)
+    sub_position: str = 'below'  # Backing vocals below or above their phrase (flips if they do not fit).
+    sub_size: int = 26
+    sub_parentheses: bool = True  # Wrap backing vocals in ( ) unless they already are.
     background: str = 'gradient'  # gradient / image / video
     background_color: str = '#101928'
     background_fit: str = 'fit'  # One of BACKGROUND_FITS.
@@ -133,6 +186,7 @@ class Project:
     image: str = ''
     style: Style = field(default_factory=Style)
     cues: list[Cue] = field(default_factory=list)
+    palettes: list[Palette] = field(default_factory=list)
     playhead: float = 0.0  # Saved view position; does not affect export duration.
     text_drafts: dict[str, dict[str, str]] = field(default_factory=dict)
 
@@ -224,6 +278,9 @@ def retime_cue(cue: Cue, previous_duration: float):
         cue.paint_end *= ratio
     for point in cue.keyframes:
         point.time *= ratio
+    for change in cue.color_changes:
+        change.time *= ratio
+        change.fade *= ratio
     for track in ('original', 'translation'):
         for span in cue.spans(track):
             span.start *= ratio
@@ -440,6 +497,71 @@ def _filtered(cls, data):
     return {k: v for k, v in data.items() if k in allowed}
 
 
+def _dicts(value):
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _number(value, lo, hi):
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) and lo <= value <= hi
+
+
+def valid_effect(key, value):
+    """Whether a per-track effect value is usable (hand-edited files fall back to Effects)."""
+    if key == 'mode':
+        return value in MODES
+    if key in ('repaint', 'fade', 'crossfade'):
+        return isinstance(value, bool)
+    if key == 'effect_color':
+        return isinstance(value, str) and bool(COLOR_RE.match(value))
+    limits = {'fade_in': (0, 3), 'fade_out': (0, 3), 'lift': (-100, 160), 'scale': (.5, 3)}
+    return _number(value, *limits[key])
+
+
+def _check_blocks(project):
+    """Palettes, mid-phrase changes, backing vocals and per-track effects of a loaded file."""
+    s = project.style
+    seen = set()
+    palettes = []
+    defaults = Palette()
+    for palette in project.palettes:
+        if not isinstance(palette.uid, str) or not palette.uid or palette.uid in seen:
+            continue
+        seen.add(palette.uid)
+        palette.name = str(palette.name)[:60] or defaults.name
+        for key in ('fill', 'painted', 'outline', 'effect_color'):
+            if not isinstance(getattr(palette, key), str) or not COLOR_RE.match(getattr(palette, key)):
+                setattr(palette, key, getattr(defaults, key))
+        if not _number(palette.outline_width, 0, 20):
+            palette.outline_width = defaults.outline_width
+        palettes.append(palette)
+    project.palettes = palettes
+    for cue in project.cues:
+        if cue.palette not in seen:
+            cue.palette = ''
+        changes = []
+        for change in cue.color_changes:
+            if _number(change.time, 0, 36000) and _number(change.fade, 0, 60):
+                change.palette = change.palette if change.palette in seen else ''
+                changes.append(change)
+        cue.color_changes = sorted(changes, key=lambda c: c.time)
+        cue.subs = [sub for sub in cue.subs
+                    if _number(sub.start, 0, 360000) and _number(sub.end, 0, 360000) and sub.end > sub.start
+                    and isinstance(sub.original, str) and isinstance(sub.translation, str)]
+        for sub in cue.subs:
+            sub.palette = sub.palette if sub.palette in seen else ''
+    if s.effects_scope not in ('global', 'track'):
+        s.effects_scope = 'global'
+    track_effects = s.track_effects if isinstance(s.track_effects, dict) else {}
+    s.track_effects = {track: {key: value for key, value in track_effects[track].items()
+                               if key in EFFECT_KEYS and valid_effect(key, value)}
+                       for track in TRACKS if isinstance(track_effects.get(track), dict)}
+    if s.sub_position not in SUB_POSITIONS:
+        s.sub_position = 'below'
+    if isinstance(s.sub_size, bool) or not isinstance(s.sub_size, int) or not 8 <= s.sub_size <= 180:
+        s.sub_size = 26
+    s.sub_parentheses = bool(s.sub_parentheses)
+
+
 def from_dict(data, base: Path | None = None, strict=True):
     """strict=False opens projects whose timings need review; structure is always checked."""
     if data.get('format') != FORMAT or data.get('schema') not in (1, 2):
@@ -453,7 +575,10 @@ def from_dict(data, base: Path | None = None, strict=True):
             cp[key] = [Span(**_filtered(Span, s)) for s in item.get(key, [])]
         cp['keyframes'] = [Keyframe(**_filtered(Keyframe, p)) for p in item.get('keyframes', [])]
         cp['timed'] = bool(cp.get('timed', True))
+        cp['color_changes'] = [ColorChange(**_filtered(ColorChange, c)) for c in _dicts(item.get('color_changes'))]
+        cp['subs'] = [SubLine(**_filtered(SubLine, c)) for c in _dicts(item.get('subs'))]
         params['cues'].append(Cue(**cp))
+    params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]
     for key in ('media', 'image'):
         if params.get(key) and base:
             params[key] = locate_asset(params[key], str(data.get(key + '_absolute') or ''), base)
@@ -475,6 +600,7 @@ def from_dict(data, base: Path | None = None, strict=True):
     if (isinstance(s.fps, bool) or not isinstance(s.fps, (int, float)) or not math.isfinite(s.fps)
             or not 1 <= s.fps <= 120 or s.layout not in ('one', 'two') or s.mode not in ('repaint', 'fade', 'advanced')):
         raise ValueError(tr('Configuración de proyecto inválida.'))
+    _check_blocks(project)
     if s.background_fit not in BACKGROUND_FITS:
         s.background_fit = 'fit'
     if s.export_format not in EXPORT_FORMATS:

@@ -52,6 +52,7 @@ from ..widgets import (
     Waveform,
     transport_icon,
 )
+from .blocks import BlocksMixin
 from .common import DARK, version_label
 from .cues import CueEditorMixin
 from .export import ExportMixin
@@ -66,7 +67,7 @@ from .transport import TransportMixin
 
 
 class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, KeyframeMixin, StyleMixin, HistoryMixin, ProjectMixin,
-                 ExportMixin, FullscreenMixin, QMainWindow):
+                 ExportMixin, FullscreenMixin, BlocksMixin, QMainWindow):
 
     def __init__(self, demo=True, recover=True):
         super().__init__()
@@ -267,13 +268,13 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             btn.clicked.connect(method)
             tablebar.addWidget(btn)
         leftlayout.addLayout(tablebar)
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(['#', tr('Inicio'), tr('Final'), tr('Original'), tr('Traducción')])
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(['#', tr('Inicio'), tr('Final'), tr('Original'), tr('Traducción'), tr('Bloque')])
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.verticalHeader().hide()
-        for c, width in [(0, 38), (1, 100), (2, 100)]:
+        for c, width in [(0, 38), (1, 100), (2, 100), (5, 110)]:
             self.table.setColumnWidth(c, width)
         for col in (3, 4):
             self.table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.Stretch)
@@ -416,9 +417,12 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.style_controls['gap'].setToolTip(tr('Distancia vertical entre las dos líneas centradas.') if stacked else
                                               tr('Solo se usa con «Dos líneas» en «Centro · principal arriba». En las demás '
                                               'posiciones cada línea va pegada a su margen (arriba y abajo).'))
-        advanced = s.mode == 'advanced'
+        advanced = self.style_value('mode') == 'advanced'
         for name in ('repaint', 'fade', 'lift', 'scale', 'effect_color'):
             self.style_controls[name].setEnabled(advanced)
+        per_track = s.effects_scope == 'track'
+        self.effect_track_combo.setVisible(per_track)
+        self.effect_track_label.setVisible(per_track)
         self.seek_slider.setMaximum(max(1, int(self.project.duration * 1000)))
         self.media_label.setText(tr('Medio: ') + (Path(self.project.media).name if self.project.media else tr('ninguno · reproducción de prueba sin audio')))
 
@@ -441,7 +445,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         try:
             s = self.project.style
             for key, widget in self.style_controls.items():
-                value = getattr(s, key)
+                value = self.style_value(key)
                 if isinstance(widget, ColorButton):
                     widget.set_color(value)
                 elif isinstance(widget, QComboBox):
@@ -455,6 +459,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             self.total_duration.setValue(self.project.duration)
             self.fill_canvas_controls()
             self.refresh_text_area()
+            self.refresh_blocks()
             self.match_media.setChecked(s.match_media)
             self.update_source_label()
             cue = self.selected_cue()

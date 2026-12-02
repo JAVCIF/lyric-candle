@@ -94,6 +94,13 @@ El énfasis no redistribuye el texto: cada fragmento conserva su posición base.
 
 «Solapar la salida» prolonga el desvanecimiento después del final de la frase, permitiendo su coexistencia con la siguiente. Sin esa opción, se desvanece dentro del intervalo. El video se recorta a la duración del proyecto: deja tiempo al final si quieres ver la última salida completa.
 
+### Efectos por pista, paletas por bloques y subfrases
+
+- **Efectos por pista:** en **Efectos → Aplicación**, «Por pista» separa la configuración del original y la de la traducción (modo, repintado, énfasis, subida, escala, color de énfasis y fundidos). Elige la pista en «Editando la pista». Al activarlo, las dos pistas empiezan con la configuración que tenías; «Global» vuelve a una sola configuración sin borrar lo que hiciste por pista.
+- **Paletas por bloques:** en **Diseño → Paletas por bloques** crea paletas con nombre (por ejemplo «Verso» y «Coro»), cada una con relleno inicial, repintado, contorno, grosor y color de énfasis. En **Frase → Bloque y colores** asigna la paleta a la frase seleccionada o a un rango de frases (números de la tabla). Cambiar una paleta actualiza todas sus frases; la columna «Bloque» de la tabla muestra cuál lleva cada una. Las frases sin bloque usan los colores de Diseño.
+- **Cambios de paleta a media frase:** en **Keyframes → Cambios de paleta en la frase**, «Agregar en el cursor» crea un cambio en ese punto de la frase: toda la línea pasa a la paleta elegida. «Transición» 0 es un corte seco; con más tiempo los colores se funden. El tiempo es relativo al inicio de la frase y se ajusta si cambias su duración.
+- **Subfrases (voces de fondo):** en **Frase → Subfrases**, «Agregar en el cursor» crea un coro o voz de fondo para la frase seleccionada, con su propio inicio y final (puede seguir después de que termine la frase), texto original y traducción, y colores (los de su frase o una paleta). Aparece junto a la frase, más chica y entre paréntesis; en **Diseño → Subfrases** eliges si va debajo o encima, su tamaño y los paréntesis. Si no cabe del lado elegido, pasa al otro. Ctrl+M y la secuencia de marcado no la tocan; «Desplazar tiempos» la mueve junto con las frases. En la tabla, `↳N` indica cuántas tiene una frase.
+
 ### 5. Marcar sílabas, palabras o fragmentos
 
 En **Sílabas**, elige original o traducción. Tienen marcas independientes aunque compartan el intervalo de frase.

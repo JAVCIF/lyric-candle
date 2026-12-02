@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -17,7 +18,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from .model import Project, animation_clock, animation_progress, text_area
+from .model import EFFECT_KEYS, PALETTE_KEYS, Project, animation_clock, animation_progress, text_area
 
 
 class Run(NamedTuple):
@@ -119,6 +120,59 @@ def visibility(cue, t, style):
     return clamp(min(inside, outside))
 
 
+def shown_tracks(style):
+    """Tracks on screen, main first."""
+    if style.layout != 'two':
+        return [style.primary]
+    return [style.primary, 'translation' if style.primary == 'original' else 'original']
+
+
+def track_style(style, track):
+    """Style with the track's own effects when Effects apply per track."""
+    if style.effects_scope != 'track':
+        return style
+    overrides = {k: v for k, v in (style.track_effects.get(track) or {}).items() if k in EFFECT_KEYS}
+    return replace(style, **overrides) if overrides else style
+
+
+def palette_colors(project, uid, style):
+    """Colours of a palette, or of the style for '' (or a palette that no longer exists)."""
+    for palette in project.palettes:
+        if palette.uid == uid:
+            return {key: getattr(palette, key) for key in PALETTE_KEYS}
+    return {key: getattr(style, key) for key in PALETTE_KEYS}
+
+
+def mix_colors(a, b, k):
+    """Blend two colour sets; k = 0 → a, 1 → b."""
+    if k >= 1:
+        return dict(b)
+    if k <= 0:
+        return dict(a)
+    result = {}
+    for key in PALETTE_KEYS:
+        if key == 'outline_width':
+            result[key] = a[key] + (b[key] - a[key]) * k
+        else:
+            ca, cb = QColor(a[key]), QColor(b[key])
+            result[key] = QColor(round(ca.red() + (cb.red() - ca.red()) * k),
+                                 round(ca.green() + (cb.green() - ca.green()) * k),
+                                 round(ca.blue() + (cb.blue() - ca.blue()) * k)).name()
+    return result
+
+
+def cue_colors(project, cue, elapsed, style):
+    """Colours of a phrase at `elapsed`: its block, then each palette change reached so far
+    (blended over its fade)."""
+    colors = palette_colors(project, cue.palette, style)
+    for change in sorted(cue.color_changes, key=lambda c: c.time):
+        if elapsed < change.time:
+            break
+        k = 1.0 if change.fade <= 0 else clamp((elapsed - change.time) / change.fade)
+        colors = mix_colors(colors, palette_colors(project, change.palette, style), k)
+    return colors
+
+
 def line_sides(position):
     """Horizontal anchor of the main and the secondary line."""
     crossed = {'left_right_split': ('left', 'right'), 'right_left_split': ('right', 'left')}
@@ -163,10 +217,11 @@ class Renderer:
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if not transparent:
             self.draw_background(p, project, video)
+        tracks = shown_tracks(s)
         for cue in project.cues:
-            opacity = visibility(cue, t, s)
-            if opacity:
-                self.draw_cue(p, project, cue, t, opacity)
+            if any(visibility(cue, t, track_style(s, track)) for track in tracks):
+                self.draw_cue(p, project, cue, t)
+        self.draw_subs(p, project, t)
 
     def draw_background(self, p, project, video=None):
         s = project.style
@@ -229,7 +284,9 @@ class Renderer:
             height += s.gap
         return any(g[0] > x1 - x0 + .5 for _, _, g in result) or height > y1 - y0 + .5
 
-    def draw_cue(self, p, project, cue, t, opacity):
+    def draw_cue(self, p, project, cue, t, opacity=None):
+        """Each track uses its own effective style: its effects (global or per track), then the
+        colours of the phrase's block and any mid-phrase palette change. opacity forces one value."""
         s = project.style
         result, positions = self.cue_geometry(project, cue)
         elapsed = t - cue.start
@@ -237,62 +294,126 @@ class Renderer:
         progress = (animation_progress(cue, elapsed) if cue.keyframe_scope in ('all', 'paint') else
                     clamp((elapsed - cue.paint_start) / max(0.001, paint_end - cue.paint_start)))
         emphasis_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'emphasis') else elapsed
+        for (track, spans, g), (x, y) in zip(result, positions):
+            ts = track_style(s, track)
+            alpha = visibility(cue, t, ts) if opacity is None else opacity
+            if alpha:
+                ts = replace(ts, **cue_colors(project, cue, elapsed, ts))
+                self.draw_line(p, g, spans, x, y, ts, alpha, progress, emphasis_time, cue, elapsed)
+
+    def draw_line(self, p, g, spans, x, y, s, opacity, progress, emphasis_time, cue, elapsed):
+        """One track (all its rows) at (x, y) with the effective style s."""
         repaint = s.mode == 'repaint' or (s.mode == 'advanced' and s.repaint)
-        for (_, spans, g), (x, y) in zip(result, positions):
-            ascent, line_descent = g.ascent, g.line_descent
-            swept = sum(row.width for row in g.rows) * progress  # Plain repaint: row after row.
+        ascent, line_descent = g.ascent, g.line_descent
+        swept = sum(row.width for row in g.rows) * progress  # Plain repaint: row after row.
+        p.save()
+        p.translate(x, y)
+        p.setOpacity(opacity)
+        for run in g.runs:
+            run_x, run_width, span_index, path = run.x, run.advance, run.span_index, run.path
+            row = g.rows[run.row]
+            span = spans[span_index] if span_index >= 0 else None
+            active = bool(s.mode == 'advanced' and span and span.enabled and span.start <= emphasis_time < span.finish)
+            fill = QColor(s.fill)
             p.save()
-            p.translate(x, y)
-            p.setOpacity(opacity)
-            for run in g.runs:
-                run_x, run_width, span_index, path = run.x, run.advance, run.span_index, run.path
-                row = g.rows[run.row]
-                span = spans[span_index] if span_index >= 0 else None
-                active = bool(s.mode == 'advanced' and span and span.enabled and span.start <= emphasis_time < span.finish)
-                fill = QColor(s.fill)
+            if active:
+                phase = clamp((emphasis_time - span.start) / max(0.001, span.finish - span.start))
+                envelope = math.sin(math.pi * phase) ** 0.7
+                lift = span.lift if span.lift is not None else s.lift
+                scale_to = span.scale if span.scale is not None else s.scale
+                scale = 1 + (scale_to - 1) * envelope
+                center = run_x + run_width / 2
+                p.translate(center, row.y - lift * envelope)  # Scale around this row's baseline.
+                p.scale(scale, scale)
+                p.translate(-center, -row.y)
+                fill = QColor(span.color or s.effect_color)
+            pen = QPen(QColor(s.outline), s.outline_width,
+                       Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            # Paint fills first; stroke last so repaint never covers its inner edge.
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(fill)
+            p.drawPath(path)
+            if repaint and not active:
+                if s.mode == 'advanced' and span and span.enabled:
+                    # Repaint follows the configured clock independently of emphasis. A mark split
+                    # by a line break sweeps its first part, then the rest.
+                    paint_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'paint') else elapsed
+                    local = clamp((paint_time - span.start) / max(0.001, span.finish - span.start))
+                    boundary = run_x + local * g.span_widths[span_index] - run.span_before
+                else:
+                    boundary = row.x + swept - row.before
+                # Clip the entire fill path, not the outline; completed runs include overhang.
+                clip_right = boundary if boundary < run_x + run_width else run_x + run_width + 20
                 p.save()
-                if active:
-                    phase = clamp((emphasis_time - span.start) / max(0.001, span.finish - span.start))
-                    envelope = math.sin(math.pi * phase) ** 0.7
-                    lift = span.lift if span.lift is not None else s.lift
-                    scale_to = span.scale if span.scale is not None else s.scale
-                    scale = 1 + (scale_to - 1) * envelope
-                    center = run_x + run_width / 2
-                    p.translate(center, row.y - lift * envelope)  # Scale around this row's baseline.
-                    p.scale(scale, scale)
-                    p.translate(-center, -row.y)
-                    fill = QColor(span.color or s.effect_color)
-                pen = QPen(QColor(s.outline), s.outline_width,
-                           Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-                # Paint fills first; stroke last so repaint never covers its inner edge.
+                p.setClipRect(QRectF(run_x - 20, row.y - ascent - 30,
+                                    max(0, clip_right - run_x + 20), ascent + line_descent + 60))
+                if boundary <= run_x:
+                    p.setClipRect(QRectF(0, 0, 0, 0))
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(fill)
-                p.drawPath(path)
-                if repaint and not active:
-                    if s.mode == 'advanced' and span and span.enabled:
-                        # Repaint follows the configured clock independently of emphasis. A mark split
-                        # by a line break sweeps its first part, then the rest.
-                        paint_time = animation_clock(cue, elapsed) if cue.keyframe_scope in ('all', 'paint') else elapsed
-                        local = clamp((paint_time - span.start) / max(0.001, span.finish - span.start))
-                        boundary = run_x + local * g.span_widths[span_index] - run.span_before
-                    else:
-                        boundary = row.x + swept - row.before
-                    # Clip the entire fill path, not the outline; completed runs include overhang.
-                    clip_right = boundary if boundary < run_x + run_width else run_x + run_width + 20
-                    p.save()
-                    p.setClipRect(QRectF(run_x - 20, row.y - ascent - 30,
-                                        max(0, clip_right - run_x + 20), ascent + line_descent + 60))
-                    if boundary <= run_x:
-                        p.setClipRect(QRectF(0, 0, 0, 0))
-                    p.setPen(Qt.PenStyle.NoPen)
-                    p.setBrush(QColor(s.painted))
-                    p.drawPath(path)
-                    p.restore()
-                p.setPen(pen)
-                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setBrush(QColor(s.painted))
                 p.drawPath(path)
                 p.restore()
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
             p.restore()
+        p.restore()
+
+    def sub_layout(self, project, cue, line):
+        """Rows of a backing vocal: (geometry, (x, baseline)) per shown track, next to its phrase.
+        With lines far apart (split positions) it sits by the main line, otherwise by the block;
+        it flips to the other side when it does not fit in the text area."""
+        s = project.style
+        texts = []
+        for track in shown_tracks(s):
+            text = getattr(line, track).strip()
+            if text and s.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
+                text = f'({text})'
+            if text:
+                texts.append(text)
+        if not texts:
+            return []
+        result, positions = self.cue_geometry(project, cue)
+        anchor = list(zip(result, positions))
+        if s.layout == 'two' and s.position.endswith('split'):
+            anchor = anchor[:1]
+        top = min(y - g.ascent for (_, _, g), (_, y) in anchor)
+        bottom = max(y + g.descent for (_, _, g), (_, y) in anchor)
+        side = line_sides(s.position)[0]
+        rows = [geometry(text, s.font, s.sub_size, (), side) for text in texts]
+        gap = max(4.0, s.sub_size * .3)
+        height = sum(g.ascent + g.descent for g in rows) + 2 * (len(rows) - 1)
+        x0, y0, x1, y1 = text_area(s)
+        below, above = bottom + gap, top - gap - height
+        if s.sub_position == 'below':
+            y = below if below + height <= y1 + .5 or above < y0 - .5 else above
+        else:
+            y = above if above >= y0 - .5 or below + height > y1 + .5 else below
+        placed = []
+        for g in rows:
+            x = x0 if side == 'left' else x1 - g.width if side == 'right' else x0 + (x1 - x0 - g.width) / 2
+            placed.append((g, (x, y + g.ascent)))
+            y += g.ascent + g.descent + 2
+        return placed
+
+    def draw_subs(self, p, project, t):
+        """Backing vocals: own timing and plain repaint; colours of their palette, or of their
+        phrase at that moment (including its mid-phrase changes)."""
+        s = project.style
+        base = track_style(s, s.primary)
+        for cue in project.cues:
+            for line in cue.subs:
+                alpha = visibility(line, t, base)
+                if not alpha:
+                    continue
+                colors = (palette_colors(project, line.palette, base) if line.palette else
+                          cue_colors(project, cue, t - cue.start, base))
+                # Smaller text: the outline shrinks in proportion so the letters stay readable.
+                colors['outline_width'] *= min(1.0, s.sub_size / max(1, s.size))
+                style = replace(base, **colors)
+                progress = clamp((t - line.start) / max(0.001, line.duration))
+                for g, (x, y) in self.sub_layout(project, cue, line):
+                    self.draw_line(p, g, [], x, y, style, alpha, progress, 0.0, cue, 0.0)
 
     def frame(self, project, t, video=None, transparent=False):
         """RGBA8888 frame for FFmpeg. With transparent=True the alpha channel is straight

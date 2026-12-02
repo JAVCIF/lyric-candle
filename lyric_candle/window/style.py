@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from .. import media as media_tools
 from ..i18n import tr
 from ..media import canvas_size, describe_source, frame_rate, stream_info
-from ..model import SIDES, side_margins
+from ..model import EFFECT_KEYS, SIDES, TRACKS, side_margins
 from ..widgets import ColorButton, HoverFontComboBox, StepSpinBox
 from .common import FPS_PRESETS, RESOLUTIONS, fps_text
 
@@ -69,6 +69,8 @@ class StyleMixin:
         layout.addLayout(form)
         layout.addWidget(self.help_label(tr('Principal: arriba en dos líneas; secundario: abajo. Izquierda/derecha comparten margen; centrado comparte eje. Las animaciones nunca redistribuyen las letras.')))
         layout.addWidget(self.make_text_area_group())
+        layout.addWidget(self.make_palette_group())
+        layout.addWidget(self.make_sub_style_group())
         group = QGroupBox(tr('Lienzo y fondo'))
         gf = QFormLayout(group)
         # Item data are strings: QComboBox.findData compares Python tuples by identity.
@@ -310,6 +312,19 @@ class StyleMixin:
     def make_effect_panel(self):
         scroll, layout = self.scroll_panel()
         form = QFormLayout()
+        scope = self.combo([(tr('Global · igual para todo'), 'global'), (tr('Por pista · original y traducción aparte'), 'track')],
+                           lambda v: self.set_style('effects_scope', v))
+        scope.setToolTip(tr('Por pista: cada pista tiene su propio modo, repintado, énfasis y fundidos; por ejemplo, '
+                            'el original repintado y la traducción solo con desvanecimiento.'))
+        self.style_controls['effects_scope'] = scope
+        form.addRow(tr('Aplicación'), scope)
+        self.effect_track = 'original'
+        self.effect_track_combo = QComboBox()
+        self.effect_track_combo.addItem(tr('Original'), 'original')
+        self.effect_track_combo.addItem(tr('Traducción'), 'translation')
+        self.effect_track_combo.currentIndexChanged.connect(self.choose_effect_track)
+        form.addRow(tr('Editando la pista'), self.effect_track_combo)
+        self.effect_track_label = form.labelForField(self.effect_track_combo)
         self.mode_combo = self.combo([(tr('1 · Repintado'), 'repaint'), (tr('2 · Desvanecimiento'), 'fade'),
                                       (tr('3 · Avanzado por sílabas'), 'advanced')], lambda v: self.set_style('mode', v))
         self.style_controls['mode'] = self.mode_combo
@@ -397,8 +412,39 @@ class StyleMixin:
         idx = self.position_combo.findData(self.project.style.position)
         self.position_combo.setCurrentIndex(max(0, idx))
 
+    def style_value(self, key):
+        """Value a Design/Effects control shows: per track when Effects apply per track."""
+        s = self.project.style
+        if key in EFFECT_KEYS and s.effects_scope == 'track':
+            return s.track_effects.get(self.effect_track, {}).get(key, getattr(s, key))
+        return getattr(s, key)
+
+    def choose_effect_track(self):
+        if self.loading or not getattr(self, '_ui_ready', False):
+            return
+        self.effect_track = self.effect_track_combo.currentData()
+        self.refresh_all()
+
     def set_style(self, key, value):
+        s = self.project.style
+        if not self.loading and key in EFFECT_KEYS and s.effects_scope == 'track':
+            if value is None or self.style_value(key) == value:
+                return
+            self.record(('effect', self.effect_track, key))
+            s.track_effects.setdefault(self.effect_track, {})[key] = value
+            self.changed(panels=True)
+            return
         if self.loading or value is None or getattr(self.project.style, key) == value:
+            return
+        if key == 'effects_scope' and value == 'track':
+            # Both tracks start from the current settings, so nothing changes until edited.
+            self.record()
+            for track in TRACKS:
+                values = s.track_effects.setdefault(track, {})
+                for effect in EFFECT_KEYS:
+                    values.setdefault(effect, getattr(s, effect))
+            s.effects_scope = 'track'
+            self.changed(panels=True)
             return
         self.record(('style', key))
         setattr(self.project.style, key, value)

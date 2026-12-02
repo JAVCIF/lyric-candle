@@ -74,6 +74,8 @@ class CueEditorMixin:
         self.overflow_label.setWordWrap(True)
         self.overflow_label.setStyleSheet('color:#ffcb88;')
         layout.addWidget(self.overflow_label)
+        layout.addWidget(self.make_block_assign_group())
+        layout.addWidget(self.make_sub_group())
         layout.addStretch()
         return scroll
 
@@ -84,11 +86,14 @@ class CueEditorMixin:
         try:
             self.table.setRowCount(len(self.project.cues))
             for i, cue in enumerate(self.project.cues):
+                block = self.palette_name(cue.palette)
+                if cue.subs:
+                    block = f'{block} ↳{len(cue.subs)}'.strip()
                 values = [str(i+1), time_text(cue.start), time_text(cue.end), show_breaks(cue.original),
-                          show_breaks(cue.translation)]
+                          show_breaks(cue.translation), block]
                 for col, text in enumerate(values):
                     item = QTableWidgetItem(text)
-                    if col == 0:
+                    if col in (0, 5):
                         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     if col in (1, 2) and not cue.timed:
                         font = item.font()
@@ -223,7 +228,7 @@ class CueEditorMixin:
         if self.loading:
             return
         i, col = item.row(), item.column()
-        if not 0 <= i < len(self.project.cues) or col == 0:
+        if not 0 <= i < len(self.project.cues) or col in (0, 5):
             return
         cue = self.project.cues[i]
         try:
@@ -333,6 +338,9 @@ class CueEditorMixin:
         for cue in self.project.cues:
             cue.start += offset
             cue.end += offset
+            for line in cue.subs:  # Backing vocals keep absolute times: they move along.
+                line.start = max(0.0, line.start + offset)
+                line.end = max(line.start + .05, line.end + offset)
         self.project.duration = max(self.project.duration, max((c.end for c in self.project.cues), default=0))
         self.changed(tables=True, panels=True)
 

@@ -71,6 +71,13 @@ In **Effects**, choose:
 
 Emphasis does not rearrange the line: fragments keep their base anchors. Lift `0` disables movement; scale `1` keeps the original size. **Overlap fade-out** extends the outgoing phrase past its end, allowing overlap with the next. Otherwise fade-out occurs inside the phrase interval. Leave room in the project duration for the last fade to finish.
 
+### Per-track effects, block palettes and sub-lines
+
+- **Per-track effects:** in **Effects → Applies to**, "Per track" keeps separate settings for the original and the translation (mode, repaint, emphasis, lift, scale, emphasis colour and fades). Pick the track in "Editing track". When enabled, both tracks start from your current settings; "Global" goes back to a single set without deleting the per-track ones.
+- **Block palettes:** in **Design → Block palettes**, create named palettes (for example "Verse" and "Chorus"), each with initial fill, repaint, outline, outline width and emphasis colour. In **Line → Block and colours**, assign one to the selected line or to a range of lines (table numbers). Editing a palette updates all its lines; the table's "Block" column shows which one each line uses. Lines without a block use the Design colours.
+- **Mid-line palette changes:** in **Keyframes → Palette changes in the line**, "Add at the playhead" creates a change at that point: the whole line switches to the chosen palette. "Transition" 0 is a hard cut; longer blends the colours. The time is relative to the line start and adjusts if the line's duration changes.
+- **Sub-lines (backing vocals):** in **Line → Sub-lines**, "Add at the playhead" creates a chorus or backing vocal for the selected line, with its own start and end (it may continue after the line ends), original and translation text, and colours (its line's or a palette). It appears next to the line, smaller and in parentheses; **Design → Sub-lines** sets below or above, size and parentheses. If it does not fit on that side, it moves to the other. Ctrl+M and the marking sequence leave it alone; "Shift times" moves it with the lines. In the table, `↳N` shows how many a line has.
+
 ### Create marks
 
 In **Syllables**, select the original or translation track. Their marks are independent.
