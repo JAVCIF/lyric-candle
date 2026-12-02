@@ -299,6 +299,8 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.tabs.addTab(self.make_style_panel(), tr('Diseño'))
         self.tabs.addTab(self.make_effect_panel(), tr('Efectos'))
         self.tabs.addTab(self.make_keyframe_panel(), tr('Keyframes'))
+        self.tabs.addTab(self.make_palette_panel(), tr('Paletas'))
+        self.tabs.addTab(self.make_sub_panel(), tr('Subfrases'))
         self.splitter.addWidget(self.tabs)
         self.splitter.setSizes([1070, 390])
         self.statusBar().showMessage(tr('Demo lista. Carga tu medio e importa la letra para comenzar.'))

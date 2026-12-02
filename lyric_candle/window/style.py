@@ -69,8 +69,6 @@ class StyleMixin:
         layout.addLayout(form)
         layout.addWidget(self.help_label(tr('Principal: arriba en dos líneas; secundario: abajo. Izquierda/derecha comparten margen; centrado comparte eje. Las animaciones nunca redistribuyen las letras.')))
         layout.addWidget(self.make_text_area_group())
-        layout.addWidget(self.make_palette_group())
-        layout.addWidget(self.make_sub_style_group())
         group = QGroupBox(tr('Lienzo y fondo'))
         gf = QFormLayout(group)
         # Item data are strings: QComboBox.findData compares Python tuples by identity.

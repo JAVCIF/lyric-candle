@@ -203,7 +203,7 @@ class UiTests(unittest.TestCase):
         QTimer.singleShot(80,lambda:APP.activeModalWidget().accept())
         w.expand_span_editor()
         self.assertIs(w.tabs.widget(1),panel)
-        self.assertEqual(w.tabs.count(),5)
+        self.assertEqual(w.tabs.count(),7)  # 1.4: Paletas and Subfrases.
     def test_import_keeps_empty_first_translation(self):
         d=ImportDialog(6,self.w)
         d.input_tabs.setCurrentIndex(1)

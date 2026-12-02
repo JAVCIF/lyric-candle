@@ -162,14 +162,13 @@ def mix_colors(a, b, k):
 
 
 def cue_colors(project, cue, elapsed, style):
-    """Colours of a phrase at `elapsed`: its block, then each palette change reached so far
-    (blended over its fade)."""
+    """Colours of a phrase at `elapsed`: its block, or the palette of the colour range it is in
+    (blending in and out over the range's fade). Outside every range it goes back to its block."""
     colors = palette_colors(project, cue.palette, style)
-    for change in sorted(cue.color_changes, key=lambda c: c.time):
-        if elapsed < change.time:
-            break
-        k = 1.0 if change.fade <= 0 else clamp((elapsed - change.time) / change.fade)
-        colors = mix_colors(colors, palette_colors(project, change.palette, style), k)
+    for stretch in sorted(cue.color_ranges, key=lambda c: c.start):
+        if stretch.start <= elapsed < stretch.end:
+            k = 1.0 if stretch.fade <= 0 else clamp(min(elapsed - stretch.start, stretch.end - elapsed) / stretch.fade)
+            colors = mix_colors(colors, palette_colors(project, stretch.palette, style), k)
     return colors
 
 
@@ -360,40 +359,37 @@ class Renderer:
         p.restore()
 
     def sub_layout(self, project, cue, line):
-        """Rows of a backing vocal: (geometry, (x, baseline)) per shown track, next to its phrase.
-        With lines far apart (split positions) it sits by the main line, otherwise by the block;
-        it flips to the other side when it does not fit in the text area."""
+        """Rows of a backing vocal: (geometry, (x, baseline)) per shown track. Each part sits next
+        to its own line (original by the original, translation by the translation), below or
+        above as the sub-line or the general setting says; it takes the other side when that one
+        would leave the text area or cover another line."""
         s = project.style
-        texts = []
-        for track in shown_tracks(s):
-            text = getattr(line, track).strip()
-            if text and s.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
-                text = f'({text})'
-            if text:
-                texts.append(text)
-        if not texts:
-            return []
         result, positions = self.cue_geometry(project, cue)
-        anchor = list(zip(result, positions))
-        if s.layout == 'two' and s.position.endswith('split'):
-            anchor = anchor[:1]
-        top = min(y - g.ascent for (_, _, g), (_, y) in anchor)
-        bottom = max(y + g.descent for (_, _, g), (_, y) in anchor)
-        side = line_sides(s.position)[0]
-        rows = [geometry(text, s.font, s.sub_size, (), side) for text in texts]
-        gap = max(4.0, s.sub_size * .3)
-        height = sum(g.ascent + g.descent for g in rows) + 2 * (len(rows) - 1)
+        boxes = [(y - g.ascent, y + g.descent) for (_, _, g), (_, y) in zip(result, positions)]
         x0, y0, x1, y1 = text_area(s)
-        below, above = bottom + gap, top - gap - height
-        if s.sub_position == 'below':
-            y = below if below + height <= y1 + .5 or above < y0 - .5 else above
-        else:
-            y = above if above >= y0 - .5 or below + height > y1 + .5 else below
-        placed = []
-        for g in rows:
+        sides = line_sides(s.position)
+        preferred = line.position or s.sub_position
+        placed, taken = [], []
+        for i, ((track, _, main), (_, y)) in enumerate(zip(result, positions)):
+            text = getattr(line, track).strip()
+            if not text:
+                continue
+            if s.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
+                text = f'({text})'
+            size = s.sub_size if i == 0 else max(8, round(s.sub_size * s.secondary_size / max(1, s.size)))
+            side = sides[i]
+            g = geometry(text, s.font, size, (), side)
+            height = g.ascent + g.descent
+            gap = max(3.0, size * .25)
+            below, above = y + main.descent + gap, y - main.ascent - gap - height
+            order = (below, above) if preferred == 'below' else (above, below)
+
+            others = [box for j, box in enumerate(boxes) if j != i] + taken
+            top = next((c for c in order if y0 - .5 <= c and c + height <= y1 + .5
+                        and all(c + height <= a or c >= b for a, b in others)), order[0])
+            taken.append((top, top + height))
             x = x0 if side == 'left' else x1 - g.width if side == 'right' else x0 + (x1 - x0 - g.width) / 2
-            placed.append((g, (x, y + g.ascent)))
-            y += g.ascent + g.descent + 2
+            placed.append((g, (x, top + g.ascent)))
         return placed
 
     def draw_subs(self, p, project, t):

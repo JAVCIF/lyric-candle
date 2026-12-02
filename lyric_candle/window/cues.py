@@ -74,8 +74,6 @@ class CueEditorMixin:
         self.overflow_label.setWordWrap(True)
         self.overflow_label.setStyleSheet('color:#ffcb88;')
         layout.addWidget(self.overflow_label)
-        layout.addWidget(self.make_block_assign_group())
-        layout.addWidget(self.make_sub_group())
         layout.addStretch()
         return scroll
 

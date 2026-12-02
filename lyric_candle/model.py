@@ -80,11 +80,12 @@ class Palette:
 
 
 @dataclass
-class ColorChange:
-    """Mid-phrase switch to another palette."""
-    time: float = 0.0  # Relative seconds within the cue, like keyframes.
+class ColorRange:
+    """Stretch of a phrase in another palette; outside every range the phrase keeps its block."""
+    start: float = 0.0  # Relative seconds within the cue, like keyframes.
+    end: float = 1.0
     palette: str = ''  # Palette uid; '' = the project colours (Design).
-    fade: float = 0.0  # Seconds blending from the previous colours; 0 = instant.
+    fade: float = 0.0  # Seconds blending in at the start and back out at the end; 0 = hard cut.
 
 
 @dataclass
@@ -96,6 +97,7 @@ class SubLine:
     original: str = ''
     translation: str = ''
     palette: str = ''  # '' = the colours of its phrase at that moment.
+    position: str = ''  # below / above its own line; '' = the general setting.
 
     @property
     def duration(self):
@@ -120,7 +122,7 @@ class Cue:
     # editing either boundary confirms them. Provisional phrases never drive linked navigation.
     timed: bool = True
     palette: str = ''  # Palette uid of its block; '' = the project colours.
-    color_changes: list[ColorChange] = field(default_factory=list)
+    color_ranges: list[ColorRange] = field(default_factory=list)
     subs: list[SubLine] = field(default_factory=list)
 
     @property
@@ -278,9 +280,10 @@ def retime_cue(cue: Cue, previous_duration: float):
         cue.paint_end *= ratio
     for point in cue.keyframes:
         point.time *= ratio
-    for change in cue.color_changes:
-        change.time *= ratio
-        change.fade *= ratio
+    for stretch in cue.color_ranges:
+        stretch.start *= ratio
+        stretch.end *= ratio
+        stretch.fade *= ratio
     for track in ('original', 'translation'):
         for span in cue.spans(track):
             span.start *= ratio
@@ -538,17 +541,19 @@ def _check_blocks(project):
     for cue in project.cues:
         if cue.palette not in seen:
             cue.palette = ''
-        changes = []
-        for change in cue.color_changes:
-            if _number(change.time, 0, 36000) and _number(change.fade, 0, 60):
-                change.palette = change.palette if change.palette in seen else ''
-                changes.append(change)
-        cue.color_changes = sorted(changes, key=lambda c: c.time)
+        ranges = []
+        for stretch in cue.color_ranges:
+            if (_number(stretch.start, 0, 36000) and _number(stretch.end, 0, 36000) and stretch.end > stretch.start
+                    and _number(stretch.fade, 0, 60)):
+                stretch.palette = stretch.palette if stretch.palette in seen else ''
+                ranges.append(stretch)
+        cue.color_ranges = sorted(ranges, key=lambda c: c.start)
         cue.subs = [sub for sub in cue.subs
                     if _number(sub.start, 0, 360000) and _number(sub.end, 0, 360000) and sub.end > sub.start
                     and isinstance(sub.original, str) and isinstance(sub.translation, str)]
         for sub in cue.subs:
             sub.palette = sub.palette if sub.palette in seen else ''
+            sub.position = sub.position if sub.position in SUB_POSITIONS else ''
     if s.effects_scope not in ('global', 'track'):
         s.effects_scope = 'global'
     track_effects = s.track_effects if isinstance(s.track_effects, dict) else {}
@@ -575,7 +580,7 @@ def from_dict(data, base: Path | None = None, strict=True):
             cp[key] = [Span(**_filtered(Span, s)) for s in item.get(key, [])]
         cp['keyframes'] = [Keyframe(**_filtered(Keyframe, p)) for p in item.get('keyframes', [])]
         cp['timed'] = bool(cp.get('timed', True))
-        cp['color_changes'] = [ColorChange(**_filtered(ColorChange, c)) for c in _dicts(item.get('color_changes'))]
+        cp['color_ranges'] = [ColorRange(**_filtered(ColorRange, c)) for c in _dicts(item.get('color_ranges'))]
         cp['subs'] = [SubLine(**_filtered(SubLine, c)) for c in _dicts(item.get('subs'))]
         params['cues'].append(Cue(**cp))
     params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]

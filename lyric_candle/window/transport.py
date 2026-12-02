@@ -78,6 +78,7 @@ class TransportMixin:
             self.seek_slider.blockSignals(was_blocked)
         self.time_label.setText(f'{time_text(self.position)} / {time_text(self.project.duration)}')
         self.update_keyframe_position()
+        self.update_block_timelines()
         self.preview.update()
         self.waveform.update()
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -665,6 +666,192 @@ class FullscreenView(QWidget):
     def closeEvent(self, event):  # Alt+F4 and the like: give the preview back first.
         self.exitRequested.emit()
         super().closeEvent(event)
+
+
+class TimelineBar(NamedTuple):
+    lane: int
+    start: float  # Absolute seconds.
+    end: float
+    color: str
+    label: str
+    editable: bool = True
+
+
+class RangeTimeline(QWidget):
+    """Time strip of one phrase: its audio, lanes of bars and a playhead ball that follows
+    playback. A click seeks there (and selects the bar under it); dragging a bar's edge or body
+    changes its times, applied on release. Times are absolute seconds."""
+    seekRequested = Signal(float)
+    barSelected = Signal(int)
+    barChanged = Signal(int, float, float)
+    EDGE = 6
+    TOP = 22
+    LANE = 30
+
+    def __init__(self, lanes=1, parent=None):
+        super().__init__(parent)
+        self.span = (0.0, 1.0)
+        self.highlight = None  # (start, end) shaded, e.g. the phrase interval.
+        self.bars = []
+        self.lanes = lanes
+        self.position = 0.0
+        self.marker = None  # Pending range start (dashed).
+        self.selected = -1
+        self.peaks = []
+        self.audio_duration = 0.0
+        self.center_line = False
+        self.empty_text = ''
+        self._drag = None  # (index, mode, grab time, start, end)
+        self.setMouseTracking(True)
+        self.set_lanes(lanes)
+
+    def set_lanes(self, lanes):
+        self.lanes = max(1, lanes)
+        self.setMinimumHeight(self.TOP + self.lanes * self.LANE + 8)
+        self.setMaximumHeight(self.TOP + max(self.lanes, 1) * self.LANE + 8)
+        self.update()
+
+    def x_time(self, x):
+        lo, hi = self.span
+        return lo + min(max(x, 0), self.width()) / max(1, self.width()) * (hi - lo)
+
+    def time_x(self, t):
+        lo, hi = self.span
+        return (t - lo) / max(0.001, hi - lo) * self.width()
+
+    def lane_rect(self, lane):
+        return QRectF(0, self.TOP + lane * self.LANE + 3, self.width(), self.LANE - 6)
+
+    def bar_rect(self, bar, start=None, end=None):
+        a, b = self.time_x(bar.start if start is None else start), self.time_x(bar.end if end is None else end)
+        lane = self.lane_rect(bar.lane)
+        return QRectF(a, lane.y(), max(2.0, b - a), lane.height())
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), QColor('#101b2b'))
+        lo, hi = self.span
+        body = QRectF(0, self.TOP, self.width(), self.height() - self.TOP)
+        if self.highlight:
+            a, b = self.time_x(self.highlight[0]), self.time_x(self.highlight[1])
+            p.fillRect(QRectF(a, body.y(), b - a, body.height()), QColor(99, 184, 255, 22))
+        if self.peaks and self.audio_duration:
+            norm = max(max(self.peaks), 0.001)
+            mid = body.center().y()
+            count = len(self.peaks)
+            p.setPen(QPen(QColor(107, 168, 195, 90), 1))
+            for x in range(0, self.width(), 2):
+                t0, t1 = self.x_time(x), self.x_time(x + 2)
+                first = max(0, int(t0 / self.audio_duration * count))
+                last = min(count, max(first + 1, int(math.ceil(t1 / self.audio_duration * count))))
+                peak = max(self.peaks[first:last]) / norm if first < count else 0
+                extent = peak * body.height() * .45
+                p.drawLine(QPointF(x, mid - extent), QPointF(x, mid + extent))
+        p.setPen(QColor('#93a5bf'))
+        for i in range(5):
+            t = lo + (hi - lo) * i / 4
+            x = self.width() * i / 4
+            p.drawText(QRectF(max(2, min(self.width() - 78, x - (39 if 0 < i < 4 else 0))), 2, 78, 18),
+                       Qt.AlignmentFlag.AlignCenter if 0 < i < 4 else Qt.AlignmentFlag.AlignLeft, time_text(t))
+        if self.center_line:
+            y = self.lane_rect(0).center().y()
+            p.setPen(QPen(QColor('#3e5675'), 2))
+            p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+        for index, bar in enumerate(self.bars):
+            start, end = bar.start, bar.end
+            if self._drag and self._drag[0] == index:
+                start, end = self._drag[3], self._drag[4]
+            rect = self.bar_rect(bar, start, end)
+            color = QColor(bar.color)
+            color.setAlpha(200 if bar.editable else 90)
+            p.setPen(QPen(QColor('#ffe49c'), 2) if index == self.selected else Qt.PenStyle.NoPen)
+            p.setBrush(color)
+            p.drawRoundedRect(rect, 4, 4)
+            light = QColor(bar.color).lightness() > 150
+            p.setPen(QColor('#101b2b') if light and bar.editable else QColor('#e8f0ff'))
+            p.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                       QFontMetricsF(p.font()).elidedText(bar.label, Qt.TextElideMode.ElideRight, max(0.0, rect.width() - 10)))
+        if not self.bars and self.empty_text:
+            p.setPen(QColor('#8295af'))
+            p.drawText(body, Qt.AlignmentFlag.AlignCenter, self.empty_text)
+        if self.marker is not None:
+            x = self.time_x(self.marker)
+            p.setPen(QPen(QColor('#ffe49c'), 2, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x, self.TOP), QPointF(x, self.height()))
+        x = self.time_x(self.position)
+        if 0 <= x <= self.width():
+            p.setPen(QPen(QColor('#f6be6c'), 2))
+            p.drawLine(QPointF(x, self.TOP), QPointF(x, self.height()))
+            p.setBrush(QColor('#f6be6c'))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawEllipse(QPointF(x, self.lane_rect(0).center().y()), 6, 6)
+        p.end()
+
+    def hit(self, point):
+        """(index, mode) of the bar under a point: mode is start/end (edges) or move."""
+        for index in sorted(range(len(self.bars)), key=lambda i: i != self.selected):
+            bar = self.bars[index]
+            rect = self.bar_rect(bar)
+            if not rect.adjusted(-self.EDGE, 0, self.EDGE, 0).contains(point):
+                continue
+            if not bar.editable:
+                return index, None
+            if abs(point.x() - rect.left()) <= self.EDGE:
+                return index, 'start'
+            if abs(point.x() - rect.right()) <= self.EDGE:
+                return index, 'end'
+            return index, 'move'
+        return -1, None
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        point = event.position()
+        index, mode = self.hit(point)
+        t = self.x_time(point.x())
+        if index >= 0:
+            self.selected = index
+            self.barSelected.emit(index)
+            if mode:
+                bar = self.bars[index]
+                self._drag = (index, mode, t, bar.start, bar.end)
+        if mode in (None, 'move'):
+            self.seekRequested.emit(t)
+        self.update()
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        point = event.position()
+        if self._drag is None:
+            _index, mode = self.hit(point)
+            self.setCursor(Qt.CursorShape.SizeHorCursor if mode in ('start', 'end') else
+                           Qt.CursorShape.OpenHandCursor if mode == 'move' else Qt.CursorShape.ArrowCursor)
+            return
+        index, mode, grab, _start, _end = self._drag
+        bar = self.bars[index]
+        t = self.x_time(point.x())
+        lo, hi = self.span
+        start, end = bar.start, bar.end
+        if mode == 'start':
+            start = min(max(lo, t), end - .05)
+        elif mode == 'end':
+            end = max(min(hi, t), start + .05)
+        else:
+            shift = min(max(t - grab, lo - bar.start), hi - bar.end)
+            start, end = bar.start + shift, bar.end + shift
+        self._drag = (index, mode, grab, start, end)
+        self.update()
+
+    def mouseReleaseEvent(self, event):
+        if self._drag is not None:
+            index, _mode, _grab, start, end = self._drag
+            self._drag = None
+            bar = self.bars[index]
+            if (round(start, 3), round(end, 3)) != (round(bar.start, 3), round(bar.end, 3)):
+                self.barChanged.emit(index, round(start, 3), round(end, 3))
+            self.update()
+        super().mouseReleaseEvent(event)
 
 
 class Waveform(QWidget):

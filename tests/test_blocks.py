@@ -1,4 +1,4 @@
-"""1.4: per-track effects, block palettes, mid-phrase palette changes and backing vocals."""
+"""1.4: per-track effects, palettes tab (blocks and colour ranges) and sub-lines tab."""
 import os
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'windows' if os.name == 'nt' else 'offscreen')
@@ -6,20 +6,23 @@ os.environ.setdefault('LYRIC_CANDLE_LANG', 'es')
 import unittest
 from unittest import mock
 
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from lyric_candle.app import MainWindow
-from lyric_candle.model import ColorChange, Cue, Palette, Project, SubLine, from_dict, retime_cue, to_dict
+from lyric_candle.model import ColorRange, Cue, Palette, Project, SubLine, from_dict, retime_cue, to_dict
 from lyric_candle.render import Renderer, cue_colors, track_style
+from lyric_candle.widgets import RangeTimeline, TimelineBar
 
 APP = QApplication.instance() or QApplication([])
-CHORUS = Palette(uid='coro', name='Coro', fill='#fff1c9', painted='#ff5a6e', outline='#5a0f22', outline_width=3.0,
-                 effect_color='#00ff00')
+CHORUS = dict(uid='coro', name='Coro', fill='#fff1c9', painted='#ff5a6e', outline='#5a0f22', outline_width=3.0,
+              effect_color='#00ff00')
 
 
 def song(**style):
     cue = Cue(start=0, end=6, original='Kimi to issho ni', translation='Contigo siempre')
-    project = Project(duration=10, cues=[cue], palettes=[Palette(**vars(CHORUS))])
+    project = Project(duration=10, cues=[cue], palettes=[Palette(**CHORUS)])
     s = project.style
     s.width, s.height, s.position, s.mode, s.outline_width = 640, 360, 'center', 'repaint', 0
     for key, value in style.items():
@@ -38,11 +41,9 @@ def colours(image, top, bottom, left, right):
     return found
 
 
-def track_box(project, track_index, t_cue=None):
-    r = Renderer()
-    cue = project.cues[0] if t_cue is None else t_cue
-    lines, positions = r.cue_geometry(project, cue)
-    g, (x, y) = lines[track_index][2], positions[track_index]
+def track_box(project, index):
+    lines, positions = Renderer().cue_geometry(project, project.cues[0])
+    g, (x, y) = lines[index][2], positions[index]
     return y - g.ascent, y + g.descent, x, x + g.width
 
 
@@ -52,8 +53,8 @@ class ModelTests(unittest.TestCase):
                  sub_position='above', sub_size=20, sub_parentheses=False)
         cue = p.cues[0]
         cue.palette = 'coro'
-        cue.color_changes = [ColorChange(2, '', .3)]
-        cue.subs = [SubLine(start=1, end=8, original='ah', translation='oh', palette='coro')]
+        cue.color_ranges = [ColorRange(2, 4, '', .3)]
+        cue.subs = [SubLine(start=1, end=8, original='ah', translation='oh', palette='coro', position='below')]
         loaded = from_dict(to_dict(p))
         self.assertEqual(to_dict(loaded)['palettes'], to_dict(p)['palettes'])
         self.assertEqual(to_dict(loaded)['cues'], to_dict(p)['cues'])
@@ -63,9 +64,8 @@ class ModelTests(unittest.TestCase):
 
     def test_older_projects_and_hand_edited_values(self):
         data = to_dict(song())
-        for key in ('palettes',):
-            del data[key]
-        for key in ('palette', 'color_changes', 'subs'):
+        del data['palettes']
+        for key in ('palette', 'color_ranges', 'subs'):
             del data['cues'][0][key]
         for key in ('effects_scope', 'track_effects', 'sub_position', 'sub_size', 'sub_parentheses'):
             del data['style'][key]
@@ -73,25 +73,27 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((loaded.palettes, loaded.cues[0].subs, loaded.style.effects_scope), ([], [], 'global'))
         data = to_dict(song())
         data['palettes'] = [{'uid': 'a', 'fill': 'red', 'outline_width': -1}, {'uid': 'a'}, 'x']
-        data['cues'][0].update(palette='missing', color_changes=[{'time': 3, 'palette': 'zz'}, {'time': -1}, {'time': 1}],
-                               subs=[{'start': 2, 'end': 1}, {'start': 1, 'end': 2, 'original': 'ok'}])
+        data['cues'][0].update(palette='missing',
+                               color_ranges=[{'start': 3, 'end': 4, 'palette': 'zz'}, {'start': 2, 'end': 1}, {'start': 1, 'end': 2}],
+                               subs=[{'start': 2, 'end': 1}, {'start': 1, 'end': 2, 'original': 'ok', 'position': 'left'}])
         data['style'].update(effects_scope='both', sub_position='left', sub_size=500,
                              track_effects={'original': {'mode': 'x', 'lift': 5, 'font': 'Arial'}, 'other': {}})
         loaded = from_dict(data)
         self.assertEqual([(p.uid, p.fill, p.outline_width) for p in loaded.palettes], [('a', '#f1f4ff', 2.5)])
         cue = loaded.cues[0]
         self.assertEqual(cue.palette, '')
-        self.assertEqual([(c.time, c.palette) for c in cue.color_changes], [(1, ''), (3, '')])
-        self.assertEqual([s.original for s in cue.subs], ['ok'])
+        self.assertEqual([(c.start, c.end, c.palette) for c in cue.color_ranges], [(1, 2, ''), (3, 4, '')])
+        self.assertEqual([(s.original, s.position) for s in cue.subs], [('ok', '')])
         s = loaded.style
         self.assertEqual((s.effects_scope, s.sub_position, s.sub_size, s.track_effects),
                          ('global', 'below', 26, {'original': {'lift': 5}}))
 
-    def test_retiming_a_phrase_moves_its_palette_changes(self):
-        cue = Cue(start=0, end=4, color_changes=[ColorChange(2, '', 1)])
+    def test_retiming_a_phrase_scales_its_colour_ranges(self):
+        cue = Cue(start=0, end=4, color_ranges=[ColorRange(1, 2, '', .5)])
         cue.end = 8
         retime_cue(cue, 4)
-        self.assertEqual((cue.color_changes[0].time, cue.color_changes[0].fade), (4, 2))
+        r = cue.color_ranges[0]
+        self.assertEqual((r.start, r.end, r.fade), (2, 4, 1))
 
 
 class RenderTests(unittest.TestCase):
@@ -101,18 +103,20 @@ class RenderTests(unittest.TestCase):
         s.effects_scope = 'track'
         self.assertEqual((track_style(s, 'translation').mode, track_style(s, 'original').mode), ('fade', 'repaint'))
 
-    def test_palette_change_switches_and_blends(self):
+    def test_colour_range_switches_and_comes_back(self):
         p = song()
         cue = p.cues[0]
-        cue.color_changes = [ColorChange(2, 'coro', 1)]
+        cue.color_ranges = [ColorRange(2, 4, 'coro', 0)]
         s = p.style
-        self.assertEqual(cue_colors(p, cue, 1.9, s)['fill'], s.fill)
-        self.assertEqual(cue_colors(p, cue, 3.5, s)['painted'], '#ff5a6e')
+        self.assertEqual(cue_colors(p, cue, 1.9, s)['painted'], s.painted)
+        self.assertEqual(cue_colors(p, cue, 2.0, s)['painted'], '#ff5a6e')  # Hard cut in...
+        self.assertEqual(cue_colors(p, cue, 4.0, s)['painted'], s.painted)   # ...and back to the block.
+        cue.color_ranges[0].fade = 1
         half = cue_colors(p, cue, 2.5, s)
         self.assertNotIn(half['painted'], (s.painted, '#ff5a6e'))
         self.assertAlmostEqual(half['outline_width'], (s.outline_width + 3.0) / 2)
-        cue.color_changes = [ColorChange(2, 'coro', 0)]
-        self.assertEqual(cue_colors(p, cue, 2.0, s)['fill'], '#fff1c9')  # Hard cut.
+        self.assertEqual(cue_colors(p, cue, 3.0, s)['painted'], '#ff5a6e')
+        self.assertNotIn(cue_colors(p, cue, 3.5, s)['painted'], (s.painted, '#ff5a6e'))  # Fading back out.
 
     def test_block_palette_colours_the_phrase(self):
         p = song()
@@ -128,30 +132,71 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn(p.style.painted, colours(image, *track_box(p, 1)))   # Translation: never repainted.
         self.assertIn(p.style.fill, colours(image, *track_box(p, 1)))
 
-    def test_backing_vocal_sits_below_the_block_and_outlives_the_phrase(self):
-        p = song(layout='two')
-        p.cues[0].subs = [SubLine(start=1, end=9, original='ah ah')]
-        r = Renderer()
-        (g, (x, y)), = r.sub_layout(p, p.cues[0], p.cues[0].subs[0])
-        bottom = track_box(p, 1)[1]
-        self.assertGreater(y - g.ascent, bottom)
-        image = r.frame(p, 8)  # The phrase has ended; the backing vocal is still there.
-        self.assertTrue(colours(image, y - g.ascent, y + g.descent, x, x + g.width))
-        self.assertFalse(colours(image, *track_box(p, 0)))
-        self.assertFalse(colours(r.frame(p, .5), y - g.ascent, y + g.descent, x, x + g.width))  # Not yet.
-
-    def test_backing_vocal_text_and_flip(self):
-        p = song(position='center_bottom', layout='one')
-        line = SubLine(start=0, end=2, original='ah', translation='oh')
+    def test_each_part_of_a_sub_line_sits_by_its_own_line(self):
+        p = song(position='left_split')  # Main line at the top, translation at the bottom.
+        line = SubLine(start=1, end=9, original='ah ah', translation='oh oh')
         p.cues[0].subs = [line]
         r = Renderer()
-        rows = r.sub_layout(p, p.cues[0], line)
-        self.assertEqual(len(rows), 1)  # One-line layout: only the main track.
-        g, (_, y) = rows[0]
-        self.assertLess(y + g.descent, track_box(p, 0)[0])  # No room below: flipped above.
+        (g_orig, (_, y_orig)), (g_tr, (_, y_tr)) = r.sub_layout(p, p.cues[0], line)
+        top0, bottom0, _, _ = track_box(p, 0)
+        top1, bottom1, _, _ = track_box(p, 1)
+        self.assertGreater(y_orig - g_orig.ascent, bottom0)   # Below the original line...
+        self.assertLess(y_orig + g_orig.descent, top1)
+        self.assertGreater(y_tr - g_tr.ascent, top1 - 200)
+        self.assertLess(y_tr + g_tr.descent, top1)            # ...translation part: no room below, above it.
+        self.assertLess(g_tr.ascent, g_orig.ascent)           # Scaled like the secondary size.
+        line.position = 'above'
+        (_, (_, y_orig)), _ = r.sub_layout(p, p.cues[0], line)
+        self.assertGreater(y_orig, 0)  # Above the top line does not fit: it stays below.
+        self.assertGreater(y_orig - g_orig.ascent, bottom0)
+
+    def test_stacked_lines_do_not_get_covered(self):
+        p = song(position='center')  # Original and translation stacked in the middle.
+        line = SubLine(start=0, end=2, original='ah')
+        p.cues[0].subs = [line]
+        (g, (_, y)), = Renderer().sub_layout(p, p.cues[0], line)
+        top1 = track_box(p, 1)[0]
+        top0 = track_box(p, 0)[0]
+        self.assertLess(y + g.descent, top0 + 1)  # Below would cover the translation: it goes above.
+        self.assertTrue(y + g.descent <= top1 or y - g.ascent >= track_box(p, 1)[1])
+
+    def test_sub_line_outlives_the_phrase(self):
+        p = song(layout='one', position='center')
+        line = SubLine(start=1, end=9, original='ah ah')
+        p.cues[0].subs = [line]
+        r = Renderer()
+        (g, (x, y)), = r.sub_layout(p, p.cues[0], line)
+        box = (y - g.ascent, y + g.descent, x, x + g.width)
+        self.assertTrue(colours(r.frame(p, 8), *box))
+        self.assertFalse(colours(r.frame(p, 8), *track_box(p, 0)))
+        self.assertFalse(colours(r.frame(p, .5), *box))
         self.assertEqual(r.sub_layout(p, p.cues[0], SubLine(start=0, end=1)), [])
-        p.style.sub_parentheses = False
-        self.assertLess(r.sub_layout(p, p.cues[0], line)[0][0].width, g.width)  # No «( )».
+
+
+class TimelineTests(unittest.TestCase):
+    def test_click_seeks_and_dragging_an_edge_changes_the_bar(self):
+        timeline = RangeTimeline(1)
+        timeline.resize(600, 60)
+        timeline.span = (10.0, 16.0)
+        timeline.bars = [TimelineBar(0, 12, 13, '#ff0000', 'Coro')]
+        seeks, selected, changed = [], [], []
+        timeline.seekRequested.connect(seeks.append)
+        timeline.barSelected.connect(selected.append)
+        timeline.barChanged.connect(lambda i, a, b: changed.append((i, a, b)))
+        timeline.show()
+        y = round(timeline.lane_rect(0).center().y())
+        QTest.mouseClick(timeline, Qt.MouseButton.LeftButton, pos=QPoint(round(timeline.time_x(15)), y))
+        self.assertAlmostEqual(seeks[-1], 15, delta=.02)
+        self.assertEqual(selected, [])
+        edge = QPoint(round(timeline.time_x(13)), y)
+        QTest.mousePress(timeline, Qt.MouseButton.LeftButton, pos=edge)
+        QTest.mouseMove(timeline, QPoint(round(timeline.time_x(14)), y))
+        QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, pos=QPoint(round(timeline.time_x(14)), y))
+        self.assertEqual(selected, [0])
+        self.assertEqual(changed[0][0], 0)
+        self.assertAlmostEqual(changed[0][1], 12)
+        self.assertAlmostEqual(changed[0][2], 14, delta=.02)
+        timeline.close()
 
 
 class WindowTests(unittest.TestCase):
@@ -171,12 +216,16 @@ class WindowTests(unittest.TestCase):
         self.w.close()
         APP.processEvents()
 
+    def test_tabs(self):
+        w = self.w
+        self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())][-2:], ['Paletas', 'Subfrases'])
+
     def test_effects_per_track(self):
         w = self.w
         s = w.project.style
         w.style_controls['effects_scope'].setCurrentIndex(1)
         self.assertEqual(s.track_effects['original']['mode'], 'repaint')  # Starts as a copy.
-        self.assertFalse(w.effect_track_combo.isHidden())  # Shown only per track.
+        self.assertFalse(w.effect_track_combo.isHidden())
         w.effect_track_combo.setCurrentIndex(1)
         w.mode_combo.setCurrentIndex(w.mode_combo.findData('fade'))
         self.assertEqual((s.track_effects['translation']['mode'], s.track_effects['original']['mode'], s.mode),
@@ -209,43 +258,53 @@ class WindowTests(unittest.TestCase):
         w.undo()
         self.assertEqual([c.palette for c in w.project.cues], [palette.uid] * 2)
 
-    def test_palette_change_at_the_playhead(self):
+    def test_colour_range_from_start_and_end_points(self):
         w = self.w
-        w.seek(2.5)
-        w.add_color_change()
+        w.range_mark_end()  # No start yet: nothing happens.
+        self.assertEqual(w.project.cues[0].color_ranges, [])
+        w.seek(1.5)
+        w.range_mark_start()
+        self.assertAlmostEqual(w.color_timeline.marker, 1.5)
+        w.seek(3)
+        w.range_mark_end()
         cue = w.project.cues[0]
-        self.assertEqual([(c.time, c.palette) for c in cue.color_changes], [(2.5, 'coro')])
-        w.change_fade.setValue(.4)
-        w.change_time.setValue(1)
-        self.assertEqual((cue.color_changes[0].time, cue.color_changes[0].fade), (1, .4))
-        w.remove_color_change()
-        self.assertEqual(cue.color_changes, [])
+        self.assertEqual([(r.start, r.end, r.palette) for r in cue.color_ranges], [(1.5, 3, 'coro')])
+        self.assertIsNone(w.color_timeline.marker)
+        self.assertEqual(len(w.color_timeline.bars), 1)
+        w.range_fade.setValue(.25)
+        self.assertEqual(cue.color_ranges[0].fade, .25)
+        w.move_color_range(0, 2, 5)  # Dragged on the timeline (absolute seconds).
+        self.assertEqual((cue.color_ranges[0].start, cue.color_ranges[0].end), (2, 5))
+        w.remove_color_range()
+        self.assertEqual(cue.color_ranges, [])
         w.undo()
-        self.assertEqual(len(w.project.cues[0].color_changes), 1)
+        self.assertEqual(len(w.project.cues[0].color_ranges), 1)
 
-    def test_backing_vocals_editor(self):
+    def test_sub_lines_on_their_timeline(self):
         w = self.w
         w.seek(3)
         w.add_sub()
         cue = w.project.cues[0]
         line = cue.subs[0]
         self.assertEqual((line.start, line.end, w.table.item(0, 5).text()), (3, 5, '↳1'))
+        self.assertEqual([b.label for b in w.sub_timeline.bars][1:], ['(sin texto)'])
+        self.assertFalse(w.sub_timeline.bars[0].editable)  # The phrase bar is only a reference.
         w.sub_original.setText('ah ah')
         w.sub_original.editingFinished.emit()
         w.seek(7.5)
         w.mark_sub('end')  # May outlive its phrase.
         self.assertEqual((line.original, line.end), ('ah ah', 7.5))
-        w.seek(8)
-        w.mark_sub('start')  # After its end: refused.
-        self.assertEqual(line.start, 3)
-        w.sub_start.setValue(9)  # Invalid interval typed: ignored.
-        self.assertEqual(line.start, 3)
+        self.assertGreaterEqual(w.sub_timeline.span[1], 7.5)
+        w.move_sub_bar(1, 4, 8)
+        self.assertEqual((line.start, line.end), (4, 8))
+        w.sub_position_combo.setCurrentIndex(w.sub_position_combo.findData('above'))
+        self.assertEqual(line.position, 'above')
         w.remove_sub()
         self.assertEqual(cue.subs, [])
         w.undo()
         self.assertEqual(len(w.project.cues[0].subs), 1)
 
-    def test_offset_moves_backing_vocals_and_marking_ignores_them(self):
+    def test_offset_moves_sub_lines_and_marking_ignores_them(self):
         w = self.w
         w.project.cues[0].subs = [SubLine(start=1, end=2, original='ah')]
         with mock.patch('PySide6.QtWidgets.QInputDialog.getDouble', return_value=(1.5, True)):
@@ -255,7 +314,7 @@ class WindowTests(unittest.TestCase):
         w.table.selectRow(0)
         w.seek(2)
         w.mark_next()
-        self.assertEqual(w.mark_target(), 1)  # The next phrase, not the backing vocal.
+        self.assertEqual(w.mark_target(), 1)  # The next phrase, not the sub-line.
 
 
 if __name__ == '__main__':
