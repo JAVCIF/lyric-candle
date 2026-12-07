@@ -590,7 +590,10 @@ EN = {
     ' · video': ' · video',
 
     # --- separate audio and background video ------------------------------------------
-    ' · audio {0}': ' · audio {0}',
+    ' · sin audio': ' · no audio',
+    'MP4 · H.264 · sin audio': 'MP4 · H.264 · no audio',
+    'Audio del video': "Video's audio",
+    '¿Incluir el audio en el MP4?': 'Include the audio in the MP4?',
     'Agregar audio': 'Add audio',
     'Este video no tiene audio. Usa «Agregar audio» para cargarlo aparte.': 'This video has no audio. Use «Add audio» to load it separately.',
     'Cambiar audio': 'Change audio',

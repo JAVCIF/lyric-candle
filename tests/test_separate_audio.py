@@ -167,6 +167,45 @@ class SeparateFilesTests(unittest.TestCase):
         self.pick(w, w.choose_media, self.video6)  # A video through «Audio / video» replaces both.
         self.assertEqual((w.project.media, w.project.video), (self.video6, ''))
 
+    def export(self, project, name, **options):
+        s = project.style
+        s.width, s.height, s.fps, s.background = 320, 240, 10, 'video'
+        out = Path(self.tmp.name, name)
+        job = ExportWorker(project, out, **options)
+        errors = []
+        job.failed.connect(errors.append)
+        job.start()
+        deadline = time.monotonic() + 120
+        while job.isRunning() and time.monotonic() < deadline:
+            APP.processEvents()
+            time.sleep(.02)
+        APP.processEvents()
+        self.assertEqual(errors, [])
+        return job, [st['codec_type'] for st in probe(str(out))['streams']]
+
+    def test_same_as_base_video_leaves_the_separate_audio_out(self):
+        project = Project(duration=4, media=self.audio4, video=self.video2, video_length=2)
+        project.style.export_format = 'source'
+        job, kinds = self.export(project, 'source.mp4')
+        self.assertEqual(kinds, ['video'])
+        self.assertIn('sin audio', job.summary)
+
+    def test_mp4_without_audio_when_declined(self):
+        project = Project(duration=2, media=self.video2)
+        job, kinds = self.export(project, 'silent.mp4', include_audio=False)
+        self.assertEqual(kinds, ['video'])
+        self.assertIn('sin audio', job.summary)
+
+    def test_mp4_export_asks_about_the_audio(self):
+        w = self.window(self.video2)
+        with mock.patch('lyric_candle.window.export.QMessageBox.question',
+                        return_value=QMessageBox.StandardButton.Cancel) as question, \
+                mock.patch('lyric_candle.window.export.QFileDialog.getSaveFileName') as save:
+            w.export_video()
+        question.assert_called_once()
+        save.assert_not_called()  # Cancel stops before choosing a file.
+        self.assertIsNone(w.export_job)
+
     def test_export_uses_the_audio_and_fades_the_video(self):
         project = Project(duration=4, media=self.audio4, video=self.video2, video_length=0)
         s = project.style

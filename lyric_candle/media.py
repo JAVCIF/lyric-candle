@@ -193,7 +193,7 @@ def describe_source(info):
     return ' · '.join(parts)
 
 
-def source_settings(info, encoders, copy_audio=True):
+def source_settings(info, encoders):
     """Container and encoder options that reproduce the base video's format.
 
     Video is re-encoded (the lyrics are drawn on it) with the same codec, pixel format and
@@ -226,15 +226,9 @@ def source_settings(info, encoders, copy_audio=True):
     tag = video.get('codec_tag_string', '')
     if ext == '.avi' and encoder in wanted and re.fullmatch(r'[0-9A-Za-z]{4}', tag or ''):
         args += ['-vtag', tag]  # Keep XVID/DIVX/etc. so players treat it like the original.
-    if not audio:
-        audio_args, audio_text = [], ''
-    elif copy_audio:
-        audio_args, audio_text = ['-c:a', 'copy'], tr(' · audio {0} (copiado)').format(audio.get('codec_name'))
-    else:
-        # A separate audio file may use a codec the container cannot hold: encode it.
-        codec = 'libopus' if ext == '.webm' else 'aac'
-        audio_args, audio_text = ['-c:a', codec, '-b:a', '192k'], tr(' · audio {0}').format(codec)
-    summary = f'{CONTAINER_NAMES.get(ext, ext)} · {encoder}' + audio_text
+    audio_args = ['-c:a', 'copy'] if audio else []
+    summary = f'{CONTAINER_NAMES.get(ext, ext)} · {encoder}' + (tr(' · audio {0} (copiado)').format(audio.get('codec_name'))
+                                                                if audio else tr(' · sin audio'))
     return {'ext': ext, 'video_args': args, 'audio_args': audio_args, 'summary': summary, 'note': note}
 
 
@@ -293,10 +287,11 @@ class ExportWorker(QThread):
     failed = Signal(str)
     cancelled = Signal()
 
-    def __init__(self, project, destination, parent=None):
+    def __init__(self, project, destination, parent=None, include_audio=True):
         super().__init__(parent)
         self.project = copy.deepcopy(project)
         self.destination = Path(destination)
+        self.include_audio = include_audio  # MP4 asks first; ProRes alpha never carries audio.
         self.processes = []
         self.summary = 'MP4 · H.264 · AAC'
         self.note = ''
@@ -379,15 +374,14 @@ class ExportWorker(QThread):
             if s.export_format == 'source' and picture:
                 info = stream_info(picture)
                 if info is not None and project.video:
-                    # Picture format from the video, sound from the separate audio.
-                    audio_info = stream_info(project.media) if project.media else None
-                    info['audio'] = audio_info.get('audio') if audio_info else None
+                    # «Same as the base video»: the video as it is; the separate audio stays out.
+                    info['audio'] = None
                 if info is None:
                     raise ValueError(tr('Exportar como el video base necesita ffprobe además de ffmpeg.'))
                 if info['video'] is None:
                     self.note = tr('El medio no tiene video; se exportó en MP4.')
                 else:
-                    settings = source_settings(info, available_encoders(ffmpeg), copy_audio=not project.video)
+                    settings = source_settings(info, available_encoders(ffmpeg))
                     self.summary, self.note = settings['summary'], settings['note']
             fd, tmp_name = tempfile.mkstemp(prefix='lyric-candle-', suffix=self.destination.suffix or '.mp4',
                                             dir=self.destination.parent)
@@ -395,7 +389,9 @@ class ExportWorker(QThread):
             temp = Path(tmp_name)
             cmd = [ffmpeg, '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba',
                    '-video_size', f'{s.width}x{s.height}', '-framerate', str(fps_fraction(s.fps)), '-i', 'pipe:0']
-            if project.media and not alpha:
+            with_audio = (bool(project.media) and not alpha and self.include_audio
+                          and not (settings and project.video))
+            if with_audio:
                 cmd += ['-i', project.media, '-map', '0:v:0', '-map', '1:a:0?']
             cmd += ['-vf', 'setsar=1']  # The composed RGBA canvas always has square pixels.
             if alpha:
@@ -406,8 +402,10 @@ class ExportWorker(QThread):
                 cmd += settings['video_args'] + settings['audio_args']
             else:
                 cmd += ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p']
-                if project.media:
+                if with_audio:
                     cmd += ['-c:a', 'aac', '-b:a', '192k', '-af', 'apad']
+                else:
+                    self.summary = tr('MP4 · H.264 · sin audio')
             cmd += ['-t', str(project.duration)]
             if temp.suffix.lower() in ('.mp4', '.m4v', '.mov'):
                 cmd += ['-movflags', '+faststart']

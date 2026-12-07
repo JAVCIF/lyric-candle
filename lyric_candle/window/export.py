@@ -52,6 +52,14 @@ class ExportMixin:
                 return
             if info.get('video'):
                 ext = info['ext'] if info['ext'] in SOURCE_CONTAINERS else '.mkv'
+        include_audio = True
+        if self.project.style.export_format == 'mp4' and self.project.media:
+            answer = QMessageBox.question(self, tr('Audio del video'), tr('¿Incluir el audio en el MP4?'),
+                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                                          | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes)
+            if answer == QMessageBox.StandardButton.Cancel:
+                return
+            include_audio = answer == QMessageBox.StandardButton.Yes
         name = CONTAINER_NAMES.get(ext, ext.lstrip('.').upper())
         path, _ = QFileDialog.getSaveFileName(self, tr('Exportar video'), str(folder / (stem + ext)), tr('Video {0} (*{1})').format(name, ext))
         if not path:
@@ -65,7 +73,7 @@ class ExportMixin:
         self.export_dialog.setAutoClose(False)
         self.export_dialog.setAutoReset(False)
         self.export_dialog.setMinimumDuration(0)
-        self.export_job = ExportWorker(self.project, path, self)
+        self.export_job = ExportWorker(self.project, path, self, include_audio=include_audio)
         self.export_job.progress.connect(self.export_dialog.setValue)
         self.export_job.done.connect(self.export_done)
         self.export_job.failed.connect(self.export_failed)

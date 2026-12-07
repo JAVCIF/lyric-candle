@@ -2,7 +2,7 @@
 
 ## Sin publicar · audio y video por separado
 
-12 pruebas nuevas (suite: **284**): reglas de duración (igual, más corto con fundido, más largo rechazado, desconocido), guardado relativo del video de fondo, fundido a negro en el render, los dos flujos en la ventana (primero el audio → Diseño; primero el video → Agregar audio), «No» deja el proyecto igual, deshacer, un audio nuevo conserva el video, el aviso de video sin audio y una exportación real con audio aparte y video más corto (imagen roja al inicio, negro al final, audio completo). Se ejecutaron junto con i18n, cambio de medio, video base, escala del fondo, alfa, ProRes y fuentes sobre video. Pendiente en Windows: oír que el video y el audio van sincronizados durante la reproducción.
+15 pruebas nuevas (suite: **287**): reglas de duración (igual, más corto con fundido, más largo rechazado, desconocido), guardado relativo del video de fondo, fundido a negro en el render, los dos flujos en la ventana (primero el audio → Diseño; primero el video → Agregar audio), «No» deja el proyecto igual, deshacer, un audio nuevo conserva el video, el aviso de video sin audio y una exportación real con audio aparte y video más corto (imagen roja al inicio, negro al final, audio completo), MP4 sin audio si se rechaza, la pregunta antes de elegir archivo y «Igual que el video base» sin el audio aparte. Se ejecutaron junto con i18n, cambio de medio, video base, escala del fondo, alfa, ProRes y fuentes sobre video. Pendiente en Windows: oír que el video y el audio van sincronizados durante la reproducción.
 
 ## 1.4.0-beta
 
