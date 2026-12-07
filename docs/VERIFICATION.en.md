@@ -1,8 +1,8 @@
-# Verification · 1.4.0-beta
+# Verification · 1.5.0-beta
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
 
-## Unreleased · separate audio and video
+## 1.5.0-beta
 
 15 new tests (suite: **287**): length rules (same, shorter with fade, longer refused, unknown), relative saving of the background video, the fade to black in the renderer, both window flows (audio first → Design; video first → Add audio), "No" leaves the project unchanged, undo, a new audio keeps the video, the silent-video hint, and a real export with a separate audio and a shorter video (red picture at the start, black at the end, whole audio), an MP4 without audio when declined, the question before choosing a file, and "Same as base video" without the separate audio. They ran together with i18n, media switching, base video, background scale, alpha, ProRes and fonts over video. Still to check on Windows: hearing that video and audio stay in sync while playing.
 

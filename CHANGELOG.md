@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
-## Sin publicar / Unreleased
+## 1.5.0-beta — 2026-12-06
 
 **English:** *Separate audio and background video*, for openings whose audio comes apart. Audio first: **Design → Choose background video**. Video first: **Add audio** above the waveform. The audio sets the length; a shorter video asks whether to fade the rest to black, a longer one is refused (half a second of difference counts as the same length). The preview plays the video in sync with the audio. MP4 export asks whether to include the audio; "Same as base video" exports the video as it is, without the separate audio. And a video without sound now says to use Add audio instead of showing an FFmpeg error.
 

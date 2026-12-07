@@ -1,4 +1,4 @@
-# User guide · Lyric Candle 1.4.0-beta
+# User guide · Lyric Candle 1.5.0-beta
 
 [English](USER_GUIDE.en.md) · [Español](USER_GUIDE.es.md) · [Home](../README.md)
 

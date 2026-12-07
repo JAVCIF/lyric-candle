@@ -29,7 +29,7 @@ PALETTE_KEYS = ('fill', 'painted', 'outline', 'outline_width', 'effect_color')
 SUB_POSITIONS = ('auto', 'below', 'above')
 COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
-VERSION = '1.4.0-beta'
+VERSION = '1.5.0-beta'
 FORMAT = 'lyric-candle'
 SCHEMA = 2
 
