@@ -29,7 +29,7 @@ Sin FFmpeg puedes editar y previsualizar igualmente. Estado actual: <b>{ffmpeg}<
 
 <h2>1 · Medio y letra</h2>
 <ol>
-<li><b>Audio / video</b>: carga una canción o un video. Si es video, se ofrece como fondo.</li>
+<li><b>Audio / video</b>: carga una canción o un video. Si es video, se ofrece como fondo. Con el audio aparte: <b>Diseño → Elegir video de fondo</b>, o <b>Agregar audio</b> sobre la forma de onda si cargaste primero el video.</li>
 <li><b>Importar letra</b>: TXT alternado (original, traducción, línea vacía) o dos columnas.
 Revisa las parejas en la vista previa; los tiempos iniciales son provisionales.</li>
 </ol>
@@ -118,7 +118,7 @@ la sesión. <b>Opciones → Abrir carpeta de datos</b> lleva a esa carpeta.</li>
 
 <h2>Límites de esta beta</h2>
 <p class="muted">No reconoce el canto ni divide sílabas automáticamente: el flujo es marcar escuchando y refinar.
-Un medio por proyecto. Las fuentes dependen del equipo (para japonés, usa una fuente con esos caracteres).
+Un audio por proyecto (más un video de fondo opcional). Las fuentes dependen del equipo (para japonés, usa una fuente con esos caracteres).
 Sin importación de SRT, ASS o LRC todavía. Más detalles en docs/USER_GUIDE.es.md.</p>
 '''
 
@@ -134,7 +134,7 @@ You can still edit and preview without FFmpeg. Current status: <b>{ffmpeg}</b>.<
 
 <h2>1 · Media and lyrics</h2>
 <ol>
-<li><b>Audio / video</b>: load a song or a video. A video is also offered as the background.</li>
+<li><b>Audio / video</b>: load a song or a video. A video is also offered as the background. With separate audio: <b>Design → Choose background video</b>, or <b>Add audio</b> above the waveform if you loaded the video first.</li>
 <li><b>Import lyrics</b>: alternating TXT (original, translation, blank line) or two columns.
 Check the pairs in the preview; the first timings are provisional.</li>
 </ol>
@@ -223,7 +223,7 @@ next start. <b>Options → Open data folder</b> takes you there.</li>
 
 <h2>Limits of this beta</h2>
 <p class="muted">It doesn't recognize singing or split syllables automatically: the workflow is to mark by ear and refine.
-One media file per project. Fonts depend on the computer (for Japanese, use a font that has those characters).
+One audio per project (plus an optional background video). Fonts depend on the computer (for Japanese, use a font that has those characters).
 No SRT, ASS or LRC import yet. More details in docs/USER_GUIDE.en.md.</p>
 '''
 

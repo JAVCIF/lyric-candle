@@ -12,9 +12,9 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 from ..dialogs import ImportDialog
 from ..i18n import tr
 from ..lyrics_import import append_cues
-from ..media import ROOT
-from ..model import Project, ProjectIssues, load, save, time_text
-from .common import image_filter, media_filter
+from ..media import ROOT, media_length, stream_info
+from ..model import Project, ProjectIssues, compare_lengths, load, save, time_text
+from .common import image_filter, is_video_file, media_filter, video_filter
 
 log = logging.getLogger(__name__)
 
@@ -25,18 +25,110 @@ class ProjectMixin:
     def choose_media(self):
         path, _ = QFileDialog.getOpenFileName(self, tr('Cargar audio o video'), '', media_filter())
         if path:
+            self.load_media(path)
+
+    def load_media(self, path):
+        path = str(Path(path).resolve())
+        if self.project.video and not is_video_file(path):
+            # A new audio for a separate background video: same rules as «Cambiar audio».
+            self.pair_audio(path)
+            return
+        self.record()
+        self.project.media = path
+        self.project.video, self.project.video_length = '', 0.0
+        self.project.playhead = 0.0
+        self.adopt_duration = True
+        if is_video_file(path):
+            self.project.style.background = 'video'
+        elif self.project.style.background == 'video':
+            self.project.style.background = 'gradient'
+        if self.project.style.match_media and not self.adopt_base_video():
+            self.project.style.match_media = False
+        self.set_media_source(force=True, position=0)
+        self.changed(panels=True)
+
+    # --- Audio and background video from separate files -----------------------------------
+    # The audio sets the length of the project. The video may be shorter (the rest fades to
+    # black, after asking) but never longer.
+    def check_lengths(self, audio_path, video_path):
+        """Length of the video when it may go with this audio, else None (the user was told)."""
+        audio, video = media_length(audio_path), media_length(video_path)
+        verdict = compare_lengths(audio, video)
+        if verdict == 'unknown':
+            QMessageBox.warning(self, tr('Duración desconocida'),
+                                tr('No se pudo leer la duración del audio o del video. Revisa el archivo y que ffprobe '
+                                   'esté en tools/ o en PATH.'))
+            return None
+        if verdict == 'longer':
+            QMessageBox.warning(self, tr('Duraciones incompatibles'),
+                                tr('El video dura {0} y el audio {1}.\n\nEl video de fondo no puede durar más que el '
+                                   'audio. Recórtalo o elige otro.').format(time_text(video), time_text(audio)))
+            return None
+        if verdict == 'shorter':
+            answer = QMessageBox.question(
+                self, tr('Fundido a negro'),
+                tr('El video dura {0} y el audio {1}.\n\n¿Dejar los {2} s que sobran con un fundido a negro?').format(
+                    time_text(video), time_text(audio), f'{audio - video:.1f}'),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes)
+            if answer != QMessageBox.StandardButton.Yes:
+                return None
+        return video
+
+    def choose_background_video(self):
+        """Design → background video, for a project whose audio came first."""
+        path, _ = QFileDialog.getOpenFileName(self, tr('Video de fondo'), '', video_filter())
+        if not path:
+            return
+        path = str(Path(path).resolve())
+        try:
+            info = stream_info(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr('Video no compatible'), str(exc)[:500])
+            return
+        if info is not None and not info.get('video'):
+            QMessageBox.warning(self, tr('Video no compatible'), tr('Este archivo no tiene pista de video.'))
+            return
+        media = self.project.media
+        if not media or not Path(media).is_file() or path == media:
+            self.load_media(path)  # No audio yet (or the same file): the video brings its own sound.
+            return
+        length = self.check_lengths(media, path)
+        if length is None:
+            return
+        self.attach_video(path, length)
+
+    def add_audio(self):
+        """Audio bar → separate audio, for a project whose video came first."""
+        video = self.project.video or (self.project.media if is_video_file(self.project.media) else '')
+        if not video:
+            self.choose_media()
+            return
+        caption = tr('Cambiar audio') if self.project.video else tr('Agregar audio')
+        path, _ = QFileDialog.getOpenFileName(self, caption, str(Path(video).parent), media_filter())
+        if path:
+            self.pair_audio(str(Path(path).resolve()), video)
+
+    def pair_audio(self, path, video=None):
+        video = video or self.project.video
+        if path == video:
+            return
+        length = self.check_lengths(path, video)
+        if length is None:
+            return
+        self.record()
+        self.project.media = path
+        self.adopt_duration = True  # The audio decides how long the project is.
+        self.attach_video(video, length, recorded=True)
+
+    def attach_video(self, path, length, recorded=False):
+        if not recorded:
             self.record()
-            self.project.media = str(Path(path).resolve())
-            self.project.playhead = 0.0
-            self.adopt_duration = True
-            if Path(path).suffix.lower() in ('.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.flv', '.mpg', '.mpeg'):
-                self.project.style.background = 'video'
-            elif self.project.style.background == 'video':
-                self.project.style.background = 'gradient'
-            if self.project.style.match_media and not self.adopt_base_video():
-                self.project.style.match_media = False
-            self.set_media_source(force=True, position=0)
-            self.changed(panels=True)
+        self.project.video, self.project.video_length = path, length
+        self.project.style.background = 'video'
+        if self.project.style.match_media and not self.adopt_base_video():
+            self.project.style.match_media = False
+        self.set_media_source(force=True, position=self.position)
+        self.changed(panels=True)
 
     def choose_image(self):
         path, _ = QFileDialog.getOpenFileName(self, tr('Imagen de fondo'), '', image_filter())
@@ -110,6 +202,7 @@ class ProjectMixin:
     def offer_relink(self):
         """Ask for media/image files that are not at any remembered location."""
         for key, caption, file_filter in (('media', tr('el audio / video'), media_filter()),
+                                          ('video', tr('el video de fondo'), video_filter()),
                                           ('image', tr('la imagen de fondo'), image_filter())):
             value = getattr(self.project, key)
             if not value or Path(value).is_file():
@@ -125,7 +218,7 @@ class ProjectMixin:
                 continue
             setattr(self.project, key, str(Path(path).resolve()))
             self.dirty = True
-            if key == 'media':
+            if key in ('media', 'video'):
                 if self.project.style.match_media:
                     self.adopt_base_video()
                 self.set_media_source(force=True, position=self.project.playhead)

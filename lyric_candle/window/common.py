@@ -1,6 +1,8 @@
 """Theme, file filters and small helpers shared by the window modules."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtGui import QColor, QPalette
 
 from ..i18n import tr
@@ -55,6 +57,17 @@ MEDIA_PATTERNS = '*.mp3 *.wav *.ogg *.flac *.m4a *.aac *.mp4 *.m4v *.mkv *.webm 
 def media_filter():
     # Functions, not constants: the language is chosen after this module is imported.
     return f"{tr('Audio / video')} ({MEDIA_PATTERNS});;{tr('Todos')} (*)"
+
+
+VIDEO_SUFFIXES = ('.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.flv', '.mpg', '.mpeg')
+
+
+def is_video_file(path):
+    return bool(path) and Path(path).suffix.lower() in VIDEO_SUFFIXES
+
+
+def video_filter():
+    return f"{tr('Video')} ({' '.join('*' + ext for ext in VIDEO_SUFFIXES)});;{tr('Todos')} (*)"
 
 
 def image_filter():

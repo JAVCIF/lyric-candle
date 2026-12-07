@@ -92,7 +92,7 @@ Install `ffmpeg` and `ffprobe` separately. The source is cross-platform, but des
 
 The Actions badges above report repository CI. This is a beta: test your own codecs, fonts, audio output and Windows environment before relying on it for a complete production workflow.
 
-One media file per project; no separate audio/video mixer. Text does not automatically wrap into extra lines: reduce the font or split a phrase when it exceeds the margins. Fonts must be installed on the destination machine. The editor's canvas limits are 320×240 through 3840×2160, with even dimensions and 1–120 FPS.
+One audio per project (with an optional separate background video); no track mixer. Text does not automatically wrap into extra lines: reduce the font or split a phrase when it exceeds the margins. Fonts must be installed on the destination machine. The editor's canvas limits are 320×240 through 3840×2160, with even dimensions and 1–120 FPS.
 
 ## License
 

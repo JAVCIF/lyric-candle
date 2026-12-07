@@ -53,7 +53,7 @@ from ..widgets import (
     transport_icon,
 )
 from .blocks import BlocksMixin
-from .common import DARK, version_label
+from .common import DARK, is_video_file, version_label
 from .cues import CueEditorMixin
 from .export import ExportMixin
 from .fullscreen import FullscreenMixin
@@ -85,6 +85,9 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.retired_wave_jobs = []  # Cancelled waveform jobs still finishing; never waited on in the UI thread.
         self.export_dialog = None
         self.loaded_media = ''
+        self.loaded_sources = ('', '')  # (media, video) the players were last given.
+        self.loaded_video = ''  # Separate background video in the silent player ('' if none).
+        self._prime_player = None
         self.adopt_duration = False
         self._source_generation = 0
         self._still_serial = 0
@@ -137,6 +140,13 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.player.hasVideoChanged.connect(self.video_available)
         self.player.errorOccurred.connect(lambda error, message: self.statusBar().showMessage(tr('Medio: ') + message, 12000))
         self.sink.videoFrameChanged.connect(self.video_frame)
+        # Silent player for a background video loaded apart from the audio.
+        self.video_player = QMediaPlayer(self)
+        self.video_sink = QVideoSink(self)
+        self.video_player.setVideoSink(self.video_sink)
+        self.video_player.mediaStatusChanged.connect(self.video_status_changed)
+        self.video_player.durationChanged.connect(self.video_duration)
+        self.video_player.hasVideoChanged.connect(self.video_available)
         self.make_ui()
         self.make_actions()
         self._ui_ready = True
@@ -255,6 +265,19 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         syncrow.addStretch()
         syncrow.addWidget(self.help_label(tr('Lista → inicio de frase · Tiempo → frase activa')))
         leftlayout.addLayout(syncrow)
+        # Audio bar: with a video loaded first, its sound can be replaced by a separate audio.
+        audiorow = QHBoxLayout()
+        self.audio_label = self.help_label('')
+        audiorow.addWidget(self.audio_label, 1)
+        self.add_audio_button = QPushButton(tr('Agregar audio'))
+        self.add_audio_button.setToolTip(tr('Usa un audio aparte con este video de fondo. El audio debe durar al menos '
+                                            'lo mismo que el video; si dura más, lo que sobra termina en negro.'))
+        self.add_audio_button.clicked.connect(self.add_audio)
+        audiorow.addWidget(self.add_audio_button)
+        self.audio_row = QWidget()
+        self.audio_row.setLayout(audiorow)
+        audiorow.setContentsMargins(0, 0, 0, 0)
+        leftlayout.addWidget(self.audio_row)
         self.waveform = Waveform()
         self.waveform.seek.connect(self.seek)
         self.waveform.edge_moved.connect(self.move_edge)
@@ -429,6 +452,18 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.effect_track_label.setVisible(per_track)
         self.seek_slider.setMaximum(max(1, int(self.project.duration * 1000)))
         self.media_label.setText(tr('Medio: ') + (Path(self.project.media).name if self.project.media else tr('ninguno · reproducción de prueba sin audio')))
+        self.update_audio_row()
+
+    def update_audio_row(self):
+        media, video = self.project.media, self.project.video
+        if video:
+            self.audio_label.setText(tr('Audio: {0}  ·  Video: {1}').format(Path(media).name, Path(video).name))
+            self.media_label.setText(self.audio_label.text())
+            self.add_audio_button.setText(tr('Cambiar audio'))
+        elif is_video_file(media):
+            self.audio_label.setText(tr('Audio del video: {0}').format(Path(media).name))
+            self.add_audio_button.setText(tr('Agregar audio'))
+        self.audio_row.setVisible(bool(video) or is_video_file(media))
 
     def refresh_all(self):
         self.loading = True
@@ -552,4 +587,6 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         # stop() keeps the decoder/source loaded. Release it as well, so Windows
         # does not keep the media file locked while this closed window survives.
         self.player.setSource(QUrl())
+        self.video_player.stop()
+        self.video_player.setSource(QUrl())
         event.accept()

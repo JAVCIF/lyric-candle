@@ -41,7 +41,14 @@ Reproduce y cambia los modos en **Efectos**. En **Sílabas**, selecciona una fil
 
 ### 1. Medio, fondo y lienzo
 
-Pulsa **Nuevo**, después **Audio / video**. Se usa un único medio: audio, o un video con su propio audio. Si eliges video, su imagen también se ofrece como fondo.
+Pulsa **Nuevo**, después **Audio / video**. Puede ser audio, o un video con su propio audio. Si eliges video, su imagen también se ofrece como fondo.
+
+**Audio y video por separado** (openings con el audio aparte). El audio manda en la duración del proyecto; el video solo pone la imagen:
+
+- *Primero el audio:* en **Diseño → Elegir video de fondo**.
+- *Primero el video:* sobre la forma de onda aparece **Agregar audio** (después, **Cambiar audio**).
+
+Si el video dura menos que el audio, la app pregunta si quieres dejar lo que sobra con un fundido a negro (un segundo desde el último fotograma, luego negro; la letra sigue encima). Un video más largo que el audio no se acepta: recórtalo antes. Diferencias de medio segundo o menos cuentan como la misma duración. Cargar otro audio con **Audio / video** conserva el video de fondo (con las mismas reglas); cargar otro video lo reemplaza todo. La exportación toma la imagen del video y el sonido del audio; «Igual que el video base» usa el formato del video y codifica el audio aparte (AAC, u Opus en WebM).
 
 En **Diseño** elige fondo degradado, imagen o video del medio. **Escala del fondo** decide cómo se acomodan la imagen o el video cuando su proporción no es la del lienzo: **Ajustar** los muestra completos con franjas del color base, **Rellenar** cubre todo el lienzo recortando lo que sobra y **Estirar** cubre todo deformándolos. Define resolución, FPS y duración. El cambio de resolución conserva los tamaños en píxeles: revisa fuente y márgenes después de cambiarla.
 
@@ -145,7 +152,7 @@ Los borradores son una función de la 0.2.4: utiliza esta versión o una posteri
 
 - App de escritorio en español e inglés, código fuente; el arranque y los scripts de Windows requieren probarse en tu equipo.
 - Sin reconocimiento de canto, división automática lingüística en sílabas, glow/partículas ni animaciones de trayectorias personalizadas.
-- Un único medio por proyecto, sin mezclador de pistas ni audio externo separado de un fondo de video.
+- Un audio por proyecto (con un video de fondo opcional aparte), sin mezclador de pistas.
 - Importación de texto pegado o TXT; sin importadores SRT/ASS/LRC en esta versión.
 - Las fuentes dependen del equipo. Para japonés utiliza una fuente instalada con esos caracteres, por ejemplo una de tus fuentes japonesas habituales. Mantén la misma fuente al mover el proyecto.
 - La reproducción depende de los formatos admitidos por Qt Multimedia. Los errores del medio se muestran en la barra inferior.

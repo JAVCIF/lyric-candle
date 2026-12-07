@@ -15,6 +15,8 @@ from .i18n import tr
 EXPORT_FORMATS = ('mp4', 'source', 'prores_alpha')
 # Background image/video scaling: whole picture with bars, crop to fill the canvas, or stretch.
 BACKGROUND_FITS = ('fit', 'fill', 'stretch')
+VIDEO_FADE = 1.0  # Seconds a separate background video takes to fade to black after it ends.
+LENGTH_TOLERANCE = .5  # Seconds of difference between audio and video treated as the same length.
 SIDES = ('margin_left', 'margin_top', 'margin_right', 'margin_bottom')
 TRACKS = ('original', 'translation')
 MODES = ('repaint', 'fade', 'advanced')
@@ -202,8 +204,10 @@ class Style:
 class Project:
     title: str = 'Mi video lyrics'
     duration: float = 12.0
-    media: str = ''
+    media: str = ''  # Audio (and, without `video`, also the background video).
     image: str = ''
+    video: str = ''  # Background video loaded apart from the audio; empty: the media's own picture.
+    video_length: float = 0.0  # Length of `video` in seconds; after it the picture fades to black.
     style: Style = field(default_factory=Style)
     cues: list[Cue] = field(default_factory=list)
     palettes: list[Palette] = field(default_factory=list)
@@ -472,7 +476,7 @@ def to_dict(project: Project, base: Path | None = None):
     data = asdict(project)
     data.update(format=FORMAT, schema=SCHEMA, app_version=VERSION)
     if base:
-        for name in ('media', 'image'):
+        for name in ('media', 'image', 'video'):
             value = data[name]
             if value:
                 # The absolute path lets a project file moved on its own find its media.
@@ -616,7 +620,7 @@ def from_dict(data, base: Path | None = None, strict=True):
         cp['subs'] = [SubLine(**_filtered(SubLine, c)) for c in _dicts(item.get('subs'))]
         params['cues'].append(Cue(**cp))
     params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]
-    for key in ('media', 'image'):
+    for key in ('media', 'image', 'video'):
         if params.get(key) and base:
             params[key] = locate_asset(params[key], str(data.get(key + '_absolute') or ''), base)
     project = Project(**params)
@@ -631,6 +635,11 @@ def from_dict(data, base: Path | None = None, strict=True):
     if not isinstance(project.playhead, (int, float)) or not math.isfinite(project.playhead) or project.playhead < 0:
         raise ValueError(tr('Posición guardada inválida.'))
     project.playhead = min(project.playhead, project.duration)
+    if not isinstance(project.video, str):
+        raise ValueError(tr('Video de fondo inválido.'))
+    if (isinstance(project.video_length, bool) or not isinstance(project.video_length, (int, float))
+            or not math.isfinite(project.video_length) or project.video_length < 0):
+        project.video_length = 0.0
     s = project.style
     if s.width < 320 or s.height < 240 or s.width > 3840 or s.height > 2160 or s.width % 2 or s.height % 2:
         raise ValueError(tr('Resolución inválida.'))
@@ -685,3 +694,20 @@ def save(project, path, relative=True):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def video_source(project: Project) -> str:
+    """File whose picture is the background video: the separate video, else the media itself."""
+    return project.video or project.media
+
+
+def compare_lengths(audio: float | None, video: float | None, tolerance: float = LENGTH_TOLERANCE) -> str:
+    """How a background video fits an audio: 'same', 'shorter' (the rest fades to black),
+    'longer' (not allowed) or 'unknown' when either length could not be read."""
+    if not audio or not video or audio <= 0 or video <= 0:
+        return 'unknown'
+    if video > audio + tolerance:
+        return 'longer'
+    if video < audio - tolerance:
+        return 'shorter'
+    return 'same'

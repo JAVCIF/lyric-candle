@@ -418,7 +418,7 @@ EN = {
     'Fondo': 'Background',
     'Degradado': 'Gradient',
     'Imagen': 'Image',
-    'Video del medio': 'Media video',
+    'Video': 'Video',
     'Color base': 'Base color',
     'Elegir imagen de fondo': 'Choose background image',
     'Video base y exportación': 'Base video and export',
@@ -588,6 +588,36 @@ EN = {
     'Exportación activa': 'Export running',
     'Cancela la exportación o espera a que termine antes de cerrar.': 'Cancel the export or wait for it to finish before closing.',
     ' · video': ' · video',
+
+    # --- separate audio and background video ------------------------------------------
+    ' · audio {0}': ' · audio {0}',
+    'Agregar audio': 'Add audio',
+    'Este video no tiene audio. Usa «Agregar audio» para cargarlo aparte.': 'This video has no audio. Use «Add audio» to load it separately.',
+    'Cambiar audio': 'Change audio',
+    'Audio del video: {0}': "Video's own audio: {0}",
+    'Audio: {0}  ·  Video: {1}': 'Audio: {0}  ·  Video: {1}',
+    'Duraciones incompatibles': 'Lengths do not match',
+    'Duración desconocida': 'Unknown length',
+    'El destino no puede ser el video de fondo.': 'The destination cannot be the background video.',
+    'El video de fondo no existe. Vuelve a elegirlo en Diseño.': 'The background video does not exist. Choose it again in Design.',
+    'El video dura {0} y el audio {1}.\n\nEl video de fondo no puede durar más que el audio. Recórtalo o elige otro.':
+        'The video lasts {0} and the audio {1}.\n\nThe background video cannot be longer than the audio. Trim it or choose another one.',
+    'El video dura {0} y el audio {1}.\n\n¿Dejar los {2} s que sobran con un fundido a negro?':
+        'The video lasts {0} and the audio {1}.\n\nFade the remaining {2} s to black?',
+    'Elegir video de fondo': 'Choose background video',
+    'Este archivo no tiene pista de video.': 'This file has no video track.',
+    'Fundido a negro': 'Fade to black',
+    'No se pudo leer la duración del audio o del video. Revisa el archivo y que ffprobe esté en tools/ o en PATH.':
+        'Could not read the length of the audio or the video. Check the file and that ffprobe is in tools/ or on PATH.',
+    'Para openings con el audio aparte: el audio manda en la duración. Un video más corto termina con un fundido a negro; uno más largo que el audio no se acepta.':
+        'For openings with separate audio: the audio sets the length. A shorter video ends with a fade to black; one longer than the audio is not accepted.',
+    'Usa un audio aparte con este video de fondo. El audio debe durar al menos lo mismo que el video; si dura más, lo que sobra termina en negro.':
+        'Use a separate audio with this background video. The audio must last at least as long as the video; if it is longer, the rest ends in black.',
+    'Video de fondo': 'Background video',
+    'Video de fondo inválido.': 'Invalid background video.',
+    'Video de fondo no encontrado. Vuelve a elegirlo en Diseño.': 'Background video not found. Choose it again in Design.',
+    'Video no compatible': 'Unsupported video',
+    'el video de fondo': 'the background video',
 
     # --- errors -------------------------------------------------------------------------
     'Lyric Candle · error': 'Lyric Candle · error',

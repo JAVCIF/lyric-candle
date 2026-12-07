@@ -19,6 +19,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QImage
 
 from .i18n import tr
+from .model import video_source
 from .render import Renderer
 
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))
@@ -67,6 +68,25 @@ def stream_info(path):
                   and not st.get('disposition', {}).get('attached_pic')), None)
     audio = next((st for st in streams if st.get('codec_type') == 'audio'), None)
     return {'video': video, 'audio': audio, 'format': data.get('format', {}), 'ext': Path(path).suffix.lower()}
+
+
+def media_length(path):
+    """Length in seconds of an audio or video file (ffprobe), or None if it cannot be read."""
+    try:
+        data = probe(path)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if data is None:
+        return None
+    values = [data.get('format', {}).get('duration')] + [st.get('duration') for st in data.get('streams', [])]
+    for value in values:
+        try:
+            length = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(length) and length > 0:
+            return length
+    return None
 
 
 def _ratio(text):
@@ -173,7 +193,7 @@ def describe_source(info):
     return ' · '.join(parts)
 
 
-def source_settings(info, encoders):
+def source_settings(info, encoders, copy_audio=True):
     """Container and encoder options that reproduce the base video's format.
 
     Video is re-encoded (the lyrics are drawn on it) with the same codec, pixel format and
@@ -206,8 +226,15 @@ def source_settings(info, encoders):
     tag = video.get('codec_tag_string', '')
     if ext == '.avi' and encoder in wanted and re.fullmatch(r'[0-9A-Za-z]{4}', tag or ''):
         args += ['-vtag', tag]  # Keep XVID/DIVX/etc. so players treat it like the original.
-    audio_args = ['-c:a', 'copy'] if audio else []
-    summary = f'{CONTAINER_NAMES.get(ext, ext)} · {encoder}' + (tr(' · audio {0} (copiado)').format(audio.get("codec_name")) if audio else '')
+    if not audio:
+        audio_args, audio_text = [], ''
+    elif copy_audio:
+        audio_args, audio_text = ['-c:a', 'copy'], tr(' · audio {0} (copiado)').format(audio.get('codec_name'))
+    else:
+        # A separate audio file may use a codec the container cannot hold: encode it.
+        codec = 'libopus' if ext == '.webm' else 'aac'
+        audio_args, audio_text = ['-c:a', codec, '-b:a', '192k'], tr(' · audio {0}').format(codec)
+    summary = f'{CONTAINER_NAMES.get(ext, ext)} · {encoder}' + audio_text
     return {'ext': ext, 'video_args': args, 'audio_args': audio_args, 'summary': summary, 'note': note}
 
 
@@ -241,7 +268,10 @@ class WaveWorker(QThread):
             if self.isInterruptionRequested():
                 return
             if self.process.returncode:
-                raise RuntimeError(tr('No se pudo leer el audio: ') + errors.decode('utf-8', 'replace')[-300:])
+                text = errors.decode('utf-8', 'replace')
+                if 'does not contain any stream' in text:  # A video without sound (audio that comes apart).
+                    raise RuntimeError(tr('Este video no tiene audio. Usa «Agregar audio» para cargarlo aparte.'))
+                raise RuntimeError(tr('No se pudo leer el audio: ') + text[-300:])
             values = array.array('f')
             values.frombytes(output)
             if os.sys.byteorder != 'little':
@@ -319,10 +349,16 @@ class ExportWorker(QThread):
                 raise ValueError(tr('El destino no puede ser el medio original.'))
             if project.image and self.destination.resolve() == Path(project.image).resolve():
                 raise ValueError(tr('El destino no puede ser la imagen original.'))
+            if project.video and not alpha:
+                if not Path(project.video).is_file():
+                    raise ValueError(tr('El video de fondo no existe. Vuelve a elegirlo en Diseño.'))
+                if self.destination.resolve() == Path(project.video).resolve():
+                    raise ValueError(tr('El destino no puede ser el video de fondo.'))
+            picture = video_source(project)
             if s.background == 'video' and not alpha:
-                if not project.media:
+                if not picture:
                     raise ValueError(tr('Carga un video para utilizarlo como fondo.'))
-                metadata = probe(project.media)
+                metadata = probe(picture)
                 if metadata is None:
                     raise ValueError(tr('El fondo de video necesita ffprobe además de ffmpeg.'))
                 if not any(st.get('codec_type') == 'video' for st in metadata.get('streams', [])):
@@ -330,19 +366,28 @@ class ExportWorker(QThread):
                 vf = (f'fps={fps_fraction(s.fps)},{SQUARE_PIXELS},'
                       f'scale={s.width}:{s.height}:force_original_aspect_ratio=decrease,'
                       f'pad={s.width}:{s.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=rgba')
-                decoder = subprocess.Popen([ffmpeg, '-v', 'error', '-i', project.media, '-an', '-vf', vf,
+                if project.video:
+                    # The fade to black starts where the real file ends, not at a stale saved length.
+                    length = media_length(project.video)
+                    if length:
+                        project.video_length = length
+                decoder = subprocess.Popen([ffmpeg, '-v', 'error', '-i', picture, '-an', '-vf', vf,
                                             '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
                                            stdout=subprocess.PIPE, stderr=decoderlog, **options())
                 self.processes.append(decoder)
             settings = None
-            if s.export_format == 'source' and project.media:
-                info = stream_info(project.media)
+            if s.export_format == 'source' and picture:
+                info = stream_info(picture)
+                if info is not None and project.video:
+                    # Picture format from the video, sound from the separate audio.
+                    audio_info = stream_info(project.media) if project.media else None
+                    info['audio'] = audio_info.get('audio') if audio_info else None
                 if info is None:
                     raise ValueError(tr('Exportar como el video base necesita ffprobe además de ffmpeg.'))
                 if info['video'] is None:
                     self.note = tr('El medio no tiene video; se exportó en MP4.')
                 else:
-                    settings = source_settings(info, available_encoders(ffmpeg))
+                    settings = source_settings(info, available_encoders(ffmpeg), copy_audio=not project.video)
                     self.summary, self.note = settings['summary'], settings['note']
             fd, tmp_name = tempfile.mkstemp(prefix='lyric-candle-', suffix=self.destination.suffix or '.mp4',
                                             dir=self.destination.parent)

@@ -92,7 +92,7 @@ La 1.4.0-beta tiene 272 pruebas automáticas, incluidas exportaciones reales. CI
 
 Los indicadores de arriba muestran el resultado de CI del repositorio. Es una beta: comprueba tus códecs, fuentes, salida de audio y entorno de Windows antes de usarla para un trabajo completo.
 
-Un medio por proyecto, sin mezclador de audio/video separados. El texto no se divide automáticamente en más renglones: reduce el tamaño o divide una frase si excede los márgenes. Las fuentes deben estar instaladas en el equipo de destino. El lienzo admite de 320×240 a 3840×2160, dimensiones pares y 1–120 FPS.
+Un audio por proyecto (con un video de fondo opcional aparte), sin mezclador de pistas. El texto no se divide automáticamente en más renglones: reduce el tamaño o divide una frase si excede los márgenes. Las fuentes deben estar instaladas en el equipo de destino. El lienzo admite de 320×240 a 3840×2160, dimensiones pares y 1–120 FPS.
 
 ## Licencia
 

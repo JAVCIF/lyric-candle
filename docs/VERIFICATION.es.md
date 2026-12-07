@@ -1,5 +1,9 @@
 # Verificación · 1.4.0-beta
 
+## Sin publicar · audio y video por separado
+
+12 pruebas nuevas (suite: **284**): reglas de duración (igual, más corto con fundido, más largo rechazado, desconocido), guardado relativo del video de fondo, fundido a negro en el render, los dos flujos en la ventana (primero el audio → Diseño; primero el video → Agregar audio), «No» deja el proyecto igual, deshacer, un audio nuevo conserva el video, el aviso de video sin audio y una exportación real con audio aparte y video más corto (imagen roja al inicio, negro al final, audio completo). Se ejecutaron junto con i18n, cambio de medio, video base, escala del fondo, alfa, ProRes y fuentes sobre video. Pendiente en Windows: oír que el video y el audio van sincronizados durante la reproducción.
+
 ## 1.4.0-beta
 
 34 pruebas nuevas llevan la suite a **272**: efectos por pista, paletas y asignación de bloques, rangos de color que se sostienen o regresan, color por selección (solo esta parte y desde aquí en adelante), subfrases (edición en línea de tiempo, las tres posiciones, líneas centradas, corrimiento de líneas, alcance y fuentes), el widget de línea de tiempo (saltar, arrastrar la bolita y arrastrar barras), la línea de tiempo de sílabas, la escala del fondo y el cambio de medio sin bloquear. Se ejecutaron junto con los módulos existentes afectados (render, marcado, keyframes, saltos de línea, ProRes, zona de texto, posiciones, i18n, tema, botones de paso, video base, pantalla completa) en Python 3.13 + PySide6 6.10.3. Pasan Ruff y la comprobación de enlaces de la documentación. La suite completa corre en CI en todas las parejas soportadas antes de publicar el release.

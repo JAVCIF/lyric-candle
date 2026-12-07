@@ -12,7 +12,14 @@ For waveform generation, export, audio-attack suggestions and video probing, put
 
 ## Media and canvas
 
-Start with **New**, then **Audio / video**. Each project uses one media file: a song or a video with its own audio. There is no separate background-video/audio mixer.
+Start with **New**, then **Audio / video**: a song or a video with its own audio.
+
+**Separate audio and video** (openings whose audio comes apart). The audio sets the project length; the video only provides the picture:
+
+- *Audio first:* **Design → Choose background video**.
+- *Video first:* **Add audio** appears above the waveform (then **Change audio**).
+
+If the video is shorter than the audio, the app asks whether to fade the rest to black (one second from the last frame, then black; the lyrics stay on top). A video longer than the audio is not accepted: trim it first. Differences of half a second or less count as the same length. Loading another audio with **Audio / video** keeps the background video (same rules); loading another video replaces both. Export takes the picture from the video and the sound from the audio; "Same as base video" uses the video's format and encodes the separate audio (AAC, or Opus in WebM).
 
 In **Design**, choose a gradient, image or video background. **Background scale** decides how an image or video sits when its proportions differ from the canvas: **Fit** shows it whole with bars of the base colour, **Fill** covers the canvas and crops what is left over, and **Stretch** covers it by distorting. Set resolution, FPS and project duration. Font sizes and margins remain pixel values when resolution changes, so review them afterward.
 

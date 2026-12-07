@@ -2,6 +2,10 @@
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
 
+## Unreleased · separate audio and video
+
+12 new tests (suite: **284**): length rules (same, shorter with fade, longer refused, unknown), relative saving of the background video, the fade to black in the renderer, both window flows (audio first → Design; video first → Add audio), "No" leaves the project unchanged, undo, a new audio keeps the video, the silent-video hint, and a real export with a separate audio and a shorter video (red picture at the start, black at the end, whole audio). They ran together with i18n, media switching, base video, background scale, alpha, ProRes and fonts over video. Still to check on Windows: hearing that video and audio stay in sync while playing.
+
 ## 1.4.0-beta
 
 34 new tests bring the suite to **272**: per-track effects, palettes and block assignment, colour ranges that hold or return, colour by selection (only this part and carried from here on), sub-lines (timeline editing, the three positions, centred lines, line moves, scope and fonts), the timeline widget (seek, scrub and dragging), the syllable timeline, background scale, and switching media without blocking. They ran together with the affected existing modules (rendering, marking, keyframes, line breaks, ProRes, text area, positions, i18n, theme, step buttons, video base, full screen) on Python 3.13 + PySide6 6.10.3. Ruff and the documentation link check pass. The full suite runs in CI on every supported pair before the release is published.

@@ -18,7 +18,7 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from .model import EFFECT_KEYS, PALETTE_KEYS, Project, animation_clock, animation_progress, text_area
+from .model import EFFECT_KEYS, PALETTE_KEYS, VIDEO_FADE, Project, animation_clock, animation_progress, text_area
 
 
 class Run(NamedTuple):
@@ -251,6 +251,14 @@ def line_positions(style, widths, ascents, descents):
     return list(zip(xs, ys))
 
 
+def video_fade(project, t):
+    """Black over a separate background video once it has ended: 0 (none) to 1 (fully black)."""
+    end = project.video_length
+    if not project.video or end <= 0 or t <= end:
+        return 0.0
+    return min(1.0, (t - end) / VIDEO_FADE)
+
+
 class Renderer:
     def __init__(self):
         self.image_path = None
@@ -262,7 +270,7 @@ class Renderer:
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if not transparent:
-            self.draw_background(p, project, video)
+            self.draw_background(p, project, video, t)
         tracks = shown_tracks(s)
         self.bases = phrase_bases(project)
         for cue in project.cues:
@@ -270,7 +278,7 @@ class Renderer:
                 self.draw_cue(p, project, cue, t)
         self.draw_subs(p, project, t)
 
-    def draw_background(self, p, project, video=None):
+    def draw_background(self, p, project, video=None, t=0.0):
         s = project.style
         rect = QRectF(0, 0, s.width, s.height)
         p.fillRect(rect, QColor(s.background_color))
@@ -281,6 +289,9 @@ class Renderer:
             self.draw_fit(p, rect, self.background_image, s.background_fit)
         elif s.background == 'video' and video is not None and not video.isNull():
             self.draw_fit(p, rect, video, s.background_fit)
+            fade = video_fade(project, t)
+            if fade > 0:
+                p.fillRect(rect, QColor(0, 0, 0, round(255 * fade)))
         else:
             gradient = QLinearGradient(0, 0, s.width, s.height)
             gradient.setColorAt(0, QColor(s.background_color))

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from .. import media as media_tools
 from ..i18n import tr
 from ..media import canvas_size, describe_source, frame_rate, stream_info
-from ..model import EFFECT_KEYS, SIDES, TRACKS, side_margins
+from ..model import EFFECT_KEYS, SIDES, TRACKS, side_margins, video_source
 from ..widgets import ColorButton, HoverFontComboBox, StepSpinBox
 from .common import FPS_PRESETS, RESOLUTIONS, fps_text
 
@@ -81,7 +81,7 @@ class StyleMixin:
         self.total_duration = self.spin(.1, 36000, value=12)
         self.total_duration.valueChanged.connect(self.change_duration)
         gf.addRow(tr('Duración (s)'), self.total_duration)
-        self.background = self.combo([(tr('Degradado'), 'gradient'), (tr('Imagen'), 'image'), (tr('Video del medio'), 'video')], lambda v: self.set_style('background', v))
+        self.background = self.combo([(tr('Degradado'), 'gradient'), (tr('Imagen'), 'image'), (tr('Video'), 'video')], lambda v: self.set_style('background', v))
         self.style_controls['background'] = self.background
         gf.addRow(tr('Fondo'), self.background)
         self.background_fit = self.combo([(tr('Ajustar · imagen completa'), 'fit'), (tr('Rellenar · recorta los bordes'), 'fill'),
@@ -96,6 +96,11 @@ class StyleMixin:
         gf.addRow(tr('Color base'), self.bgcolor)
         btn = QPushButton(tr('Elegir imagen de fondo'))
         btn.clicked.connect(self.choose_image)
+        gf.addRow(btn)
+        btn = QPushButton(tr('Elegir video de fondo'))
+        btn.setToolTip(tr('Para openings con el audio aparte: el audio manda en la duración. Un video más corto '
+                          'termina con un fundido a negro; uno más largo que el audio no se acepta.'))
+        btn.clicked.connect(self.choose_background_video)
         gf.addRow(btn)
         layout.addWidget(group)
         group = QGroupBox(tr('Video base y exportación'))
@@ -206,7 +211,7 @@ class StyleMixin:
     # --- Base video -------------------------------------------------------------------
     def media_info(self, quiet=True):
         """ffprobe data of the loaded media, cached per file version; None if unavailable."""
-        media = self.project.media
+        media = video_source(self.project)
         if not media or not Path(media).is_file() or not media_tools.executable('ffprobe'):
             return None
         try:
@@ -269,7 +274,7 @@ class StyleMixin:
     def update_source_label(self):
         s = self.project.style
         info = self.media_info()
-        if not self.project.media:
+        if not video_source(self.project):
             text = tr('Sin medio. Carga un video para usar su resolución, FPS y formato.')
         elif not media_tools.executable('ffprobe'):
             text = tr('Instala ffprobe para leer las propiedades del video base.')
