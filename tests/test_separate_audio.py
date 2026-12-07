@@ -32,7 +32,7 @@ class LengthRuleTests(unittest.TestCase):
 
     def test_video_source_and_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()  # Windows temp folders may use short (8.3) names.
             project = Project(media=str(base / 'song.flac'), video=str(base / 'clip' / 'op.mp4'), video_length=84.5)
             self.assertEqual(video_source(project), project.video)
             data = to_dict(project, base)
@@ -74,7 +74,7 @@ class SeparateFilesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        base = Path(cls.tmp.name)
+        base = Path(cls.tmp.name).resolve()  # The app stores resolved paths (no 8.3 names on Windows).
         cls.audio4 = make(base / 'song.wav', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=4')
         cls.audio1 = make(base / 'short.wav', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=1')
         cls.video2 = make(base / 'op.mp4', '-f', 'lavfi', '-i', 'color=c=red:s=320x240:r=10:d=2',
