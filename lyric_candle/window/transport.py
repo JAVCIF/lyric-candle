@@ -445,7 +445,7 @@ class TransportMixin:
         self.waveform.peaks = peaks
         self.waveform.audio_duration = duration
         self.waveform.update()
-        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline):
+        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline, self.overlay_timeline):
             timeline.peaks, timeline.audio_duration = peaks, duration
             timeline.update()
 

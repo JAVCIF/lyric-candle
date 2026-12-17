@@ -1,5 +1,9 @@
 # Verificación · 1.5.0-beta
 
+## Sin publicar · Textos y sílabas en subfrases
+
+14 pruebas nuevas (suite: **301**): textos extra (guardado y reparación de valores inválidos, fundidos, solo en su tiempo, capa alta encima, posición y giro), la pestaña cambia lista y línea de tiempo y oculta el marcado de frases, capas libres al encimarse, escribir el texto, arrastrar en la vista previa para mover, escalar y girar (un solo paso de deshacer), mover barras de tiempo y capa, Ctrl+M/Ctrl+F marcan el texto, y sílabas en subfrases (guardado, reescalado, desplazamiento por paréntesis, marcar desde Sílabas y limpiar al cambiar el texto). Se ejecutaron junto con i18n, bloques, alfa, v1.3, pantalla completa, keyframes, saltos de línea, cambio de medio, marcado y estabilidad.
+
 ## 1.5.0-beta
 
 15 pruebas nuevas (suite: **287**): reglas de duración (igual, más corto con fundido, más largo rechazado, desconocido), guardado relativo del video de fondo, fundido a negro en el render, los dos flujos en la ventana (primero el audio → Diseño; primero el video → Agregar audio), «No» deja el proyecto igual, deshacer, un audio nuevo conserva el video, el aviso de video sin audio y una exportación real con audio aparte y video más corto (imagen roja al inicio, negro al final, audio completo), MP4 sin audio si se rechaza, la pregunta antes de elegir archivo y «Igual que el video base» sin el audio aparte. Se ejecutaron junto con i18n, cambio de medio, video base, escala del fondo, alfa, ProRes y fuentes sobre video. Pendiente en Windows: oír que el video y el audio van sincronizados durante la reproducción.

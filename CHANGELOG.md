@@ -2,6 +2,12 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
+## Sin publicar / Unreleased
+
+**English:** *Texts tab* for signs and notes written in the video: its own list and a timeline by layers replace the line table and the waveform while it is open; each text has time, layer, position, size and rotation (dragged in the preview, with number fields to fine-tune), colour, optional outline, font (the lyrics font or its own), alignment and fades, and it is exported with the video. *Syllables on sub-lines*: marked in Syllables like a line and painted with the effect of the line they go with.
+
+**Español:** *Pestaña Textos* para carteles y notas escritos en el video: mientras está abierta, su lista y una línea de tiempo por capas reemplazan la tabla de frases y la forma de onda; cada texto tiene tiempo, capa, posición, tamaño y giro (se arrastran en la vista previa, con campos numéricos para afinar), color, contorno opcional, fuente (la de la letra o una propia), alineación y fundidos, y sale en la exportación. *Sílabas en subfrases*: se marcan en Sílabas como una frase y se pintan con el efecto de la línea a la que acompañan.
+
 ## 1.5.0-beta — 2026-12-06
 
 **English:** *Separate audio and background video*, for openings whose audio comes apart. Audio first: **Design → Choose background video**. Video first: **Add audio** above the waveform. The audio sets the length; a shorter video asks whether to fade the rest to black, a longer one is refused (half a second of difference counts as the same length). The preview plays the video in sync with the audio. MP4 export asks whether to include the audio; "Same as base video" exports the video as it is, without the separate audio. And a video without sound now says to use Add audio instead of showing an FFmpeg error.

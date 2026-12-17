@@ -622,6 +622,47 @@ EN = {
     'Video no compatible': 'Unsupported video',
     'el video de fondo': 'the background video',
 
+    # --- 1.6: Texts tab and syllables on sub-lines ------------------------------------------
+    '+ Texto': '+ Text',
+    'Abre Sílabas con esta subfrase: se marca igual que una frase.': 'Opens Syllables on this sub-line: it is marked just like a line.',
+    'Alineación': 'Alignment',
+    'Capa': 'Layer',
+    'Capa {0}': 'Layer {0}',
+    'Centrar': 'Centre',
+    'Clic: buscar. Arrastra una barra para cambiar su tiempo, o hacia arriba/abajo para cambiar su capa. Rueda del mouse: zoom.':
+        'Click: seek. Drag a bar to change its time, or up/down to change its layer. Mouse wheel: zoom.',
+    'El texto cambió: se quitaron sus marcas de sílabas.': 'The text changed: its syllable marks were removed.',
+    'El texto necesita al menos 0.05 s entre inicio y final.': 'The text needs at least 0.05 s between start and end.',
+    'En esta pestaña Ctrl+M marca el inicio del texto y Ctrl+F su final.': 'In this tab Ctrl+M marks the start of the text and Ctrl+F its end.',
+    'En la vista previa: arrastra el texto para moverlo, el cuadrito de la esquina para cambiar su tamaño y el círculo de arriba para girarlo (Shift: de 15 en 15°).':
+        'In the preview: drag the text to move it, the corner square to resize it and the circle above to rotate it (Shift: 15° steps).',
+    'Entrada': 'In',
+    'Escribe el texto. Enter: otra línea.': 'Type the text. Enter: another line.',
+    'Estilo': 'Style',
+    'Fundido': 'Fade',
+    'Grosor': 'Width',
+    'Las subfrases se marcan igual que su frase y se repintan con el efecto de la línea a la que acompañan.':
+        'Sub-lines are marked like their line and repainted with the effect of the line they go with.',
+    'Marcar sílabas de esta subfrase': 'Mark syllables of this sub-line',
+    'Posición y tamaño': 'Position and size',
+    'Rotación': 'Rotation',
+    'Salida': 'Out',
+    'Sin rotación': 'No rotation',
+    'Sin texto seleccionado. «+ Texto» agrega uno.': 'No text selected. «+ Text» adds one.',
+    'Sin textos: «+ Texto» agrega uno donde está la reproducción.': 'No texts: «+ Text» adds one at the playhead.',
+    'Sin «Fuente propia» usa la fuente de la letra.': 'Without «Own font» it uses the lyrics font.',
+    'Subfrase {0} · {1}': 'Sub-line {0} · {1}',
+    'TEXTOS': 'TEXTS',
+    'TEXTOS · {0}': 'TEXTS · {0}',
+    'Texto': 'Text',
+    'Texto seleccionado': 'Selected text',
+    'Textos': 'Texts',
+    'Textos que no son letra: carteles, notas o lo que aparece escrito en el video. Cada uno tiene su tiempo y su capa; las capas altas van encima. Mientras esta pestaña está abierta, la lista y la línea de tiempo muestran los textos.':
+        'Texts that are not lyrics: signs, notes or whatever appears written in the video. Each has its own time and layer; higher layers go on top. While this tab is open, the list and the timeline show the texts.',
+    'X': 'X',
+    'Y': 'Y',
+    '{0} → {1} ({2:.2f} s) · capa {3}': '{0} → {1} ({2:.2f} s) · layer {3}',
+
     # --- errors -------------------------------------------------------------------------
     'Lyric Candle · error': 'Lyric Candle · error',
     '{0}\n\nSe guardó el detalle en:\n{1}': '{0}\n\nDetails were saved to:\n{1}',

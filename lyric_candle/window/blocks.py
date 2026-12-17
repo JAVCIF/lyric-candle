@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import tr
-from ..model import PALETTE_KEYS, ColorMark, ColorRange, Palette, SubLine, show_breaks, time_text
+from ..model import PALETTE_KEYS, TRACKS, ColorMark, ColorRange, Palette, SubLine, retime_sub, show_breaks, time_text
 from ..widgets import ColorButton, RangeTimeline, TimelineBar
 
 PHRASE_BAR = '#3e5675'
@@ -453,6 +453,10 @@ class BlocksMixin:
             button.clicked.connect(method)
             row.addWidget(button)
         box.addLayout(row)
+        button = QPushButton(tr('Marcar sílabas de esta subfrase'))
+        button.setToolTip(tr('Abre Sílabas con esta subfrase: se marca igual que una frase.'))
+        button.clicked.connect(lambda: self.choose_span_owner(self.current_sub()))
+        box.addWidget(button)
         self.sub_info = QLabel('')
         self.sub_info.setWordWrap(True)
         box.addWidget(self.sub_info)
@@ -519,6 +523,9 @@ class BlocksMixin:
         """Checkbox + font list: unticked → '' (the default font); ticked → the chosen family."""
         check = QCheckBox(caption)
         combo = QFontComboBox()
+        # Long family names must not widen the panel past the tab (it would scroll sideways).
+        combo.setSizeAdjustPolicy(QFontComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(12)
         check.toggled.connect(lambda on: None if self.loading else apply(combo.currentFont().family() if on else ''))
         combo.currentFontChanged.connect(lambda font: None if self.loading or not check.isChecked() else apply(font.family()))
         return check, combo
@@ -544,7 +551,9 @@ class BlocksMixin:
             return
         line = cue.subs[index - 1]
         self.record()
+        previous = line.duration
         line.start, line.end = max(0.0, start), min(self.project.duration, end)
+        retime_sub(line, previous)
         self.sub_index = index - 1
         self.changed(tables=True, panels=True)
 
@@ -585,13 +594,19 @@ class BlocksMixin:
         if self.loading or line is None or getattr(line, key) == value:
             return
         self.record(('sub', line.uid, key))
+        previous = line.duration
         setattr(line, key, value)
+        if key in TRACKS and line.spans(key):
+            line.spans(key).clear()  # Marks are text positions: a new text needs new marks.
+            self.statusBar().showMessage(tr('El texto cambió: se quitaron sus marcas de sílabas.'), 6000)
+        elif key in ('start', 'end'):
+            retime_sub(line, previous)
         self.changed(tables=True, panels=True)
 
     # --- refresh --------------------------------------------------------------------------
     def update_block_timelines(self):
         """Playhead of both timelines (called on every position change)."""
-        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline):
+        for timeline in (self.color_timeline, self.sub_timeline, self.span_timeline, self.overlay_timeline):
             timeline.position = self.position
             timeline.update()
 

@@ -2,6 +2,10 @@
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
 
+## Unreleased · Texts and syllables on sub-lines
+
+14 new tests (suite: **301**): extra texts (saving and repair of invalid values, fades, only in their time, higher layer on top, position and rotation), the tab swaps the list and timeline and hides line marking, free layers when they overlap, typing the text, dragging in the preview to move, resize and rotate (one undo step), moving bars in time and layer, Ctrl+M/Ctrl+F time the text, and syllables on sub-lines (saving, rescaling, the parenthesis shift, marking from Syllables and clearing on a text change). They ran together with i18n, blocks, alpha, v1.3, fullscreen, keyframes, line breaks, media switching, marking and stability.
+
 ## 1.5.0-beta
 
 15 new tests (suite: **287**): length rules (same, shorter with fade, longer refused, unknown), relative saving of the background video, the fade to black in the renderer, both window flows (audio first → Design; video first → Add audio), "No" leaves the project unchanged, undo, a new audio keeps the video, the silent-video hint, and a real export with a separate audio and a shorter video (red picture at the start, black at the end, whole audio), an MP4 without audio when declined, the question before choosing a file, and "Same as base video" without the separate audio. They ran together with i18n, media switching, base video, background scale, alpha, ProRes and fonts over video. Still to check on Windows: hearing that video and audio stay in sync while playing.

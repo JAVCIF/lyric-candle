@@ -192,6 +192,9 @@ class MarkingMixin:
         self.waveform.update()
 
     def mark_next(self):
+        if self.texts_mode():  # In the Texts tab the keys time the selected text instead.
+            self.mark_overlay('start')
+            return
         if self.zoom.isChecked():
             self.mark_selected_edge('start')
             return
@@ -258,6 +261,9 @@ class MarkingMixin:
             self.statusBar().showMessage(tr('Frase {0}: inicio en {1}.').format(index+1, time_text(t)), 4000)
 
     def mark_end(self):
+        if self.texts_mode():  # In the Texts tab the keys time the selected text instead.
+            self.mark_overlay('end')
+            return
         if self.zoom.isChecked():
             self.mark_selected_edge('end')
             return

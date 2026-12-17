@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTabWidget,
     QTextBrowser,
@@ -60,6 +61,7 @@ from .fullscreen import FullscreenMixin
 from .history import HistoryMixin
 from .keyframes import KeyframeMixin
 from .marking import MarkingMixin
+from .overlays import OverlayMixin
 from .project import ProjectMixin
 from .style import StyleMixin
 from .syllables import SyllableMixin
@@ -67,7 +69,7 @@ from .transport import TransportMixin
 
 
 class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, KeyframeMixin, StyleMixin, HistoryMixin, ProjectMixin,
-                 ExportMixin, FullscreenMixin, BlocksMixin, QMainWindow):
+                 ExportMixin, FullscreenMixin, BlocksMixin, OverlayMixin, QMainWindow):
 
     def __init__(self, demo=True, recover=True):
         super().__init__()
@@ -237,7 +239,9 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.fullscreen_button.clicked.connect(lambda: self.toggle_fullscreen_preview())
         transport.addWidget(self.fullscreen_button)
         leftlayout.addLayout(transport)
-        marks = QHBoxLayout()
+        self.marks_row = QWidget()  # Phrase marking: hidden in the Texts tab.
+        marks = QHBoxLayout(self.marks_row)
+        marks.setContentsMargins(0, 0, 0, 0)
         for name, caption, method in [('mark_start_button', tr('Marcar inicio y avanzar  [Ctrl+M]'), self.mark_next),
                                       ('mark_end_button', tr('Marcar final  [Ctrl+F]'), self.mark_end),
                                       ('repeat_cue_button', tr('Repetir frase'), self.play_cue)]:
@@ -255,8 +259,10 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.guides.setChecked(True)
         self.guides.toggled.connect(lambda v: self.set_guides(v))
         marks.addWidget(self.guides)
-        leftlayout.addLayout(marks)
-        syncrow = QHBoxLayout()
+        leftlayout.addWidget(self.marks_row)
+        self.sync_row = QWidget()
+        syncrow = QHBoxLayout(self.sync_row)
+        syncrow.setContentsMargins(0, 0, 0, 0)
         self.link_selection = QCheckBox(tr('Vincular frase ↔ tiempo'))
         self.link_selection.setChecked(self.settings.value('link_selection', False, type=bool))
         self.link_selection.setToolTip(tr('Seleccionar una frase lleva el cabezal a su inicio. Buscar o reproducir selecciona la frase activa. En los huecos conserva la selección.'))
@@ -264,7 +270,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         syncrow.addWidget(self.link_selection)
         syncrow.addStretch()
         syncrow.addWidget(self.help_label(tr('Lista → inicio de frase · Tiempo → frase activa')))
-        leftlayout.addLayout(syncrow)
+        leftlayout.addWidget(self.sync_row)
         # Audio bar: with a video loaded first, its sound can be replaced by a separate audio.
         audiorow = QHBoxLayout()
         self.audio_label = self.help_label('')
@@ -281,7 +287,15 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.waveform = Waveform()
         self.waveform.seek.connect(self.seek)
         self.waveform.edge_moved.connect(self.move_edge)
-        leftlayout.addWidget(self.waveform)
+        # The Texts tab shows its own list and layer timeline in place of the phrases.
+        self.wave_stack = QStackedWidget()
+        self.wave_stack.addWidget(self.waveform)
+        self.wave_stack.addWidget(self.make_overlay_timeline())
+        self.wave_stack.setMaximumHeight(self.waveform.maximumHeight())
+        leftlayout.addWidget(self.wave_stack)
+        phrase_page = QWidget()
+        phrase_layout = QVBoxLayout(phrase_page)
+        phrase_layout.setContentsMargins(0, 0, 0, 0)
         tablebar = QHBoxLayout()
         self.cue_count = QLabel(tr('FRASES'))
         tablebar.addWidget(self.cue_count)
@@ -291,7 +305,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             btn = QPushButton(caption)
             btn.clicked.connect(method)
             tablebar.addWidget(btn)
-        leftlayout.addLayout(tablebar)
+        phrase_layout.addLayout(tablebar)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(['#', tr('Inicio'), tr('Final'), tr('Original'), tr('Traducción'), tr('Bloque')])
         self.table.setAlternatingRowColors(True)
@@ -313,7 +327,15 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.table.itemSelectionChanged.connect(self.cue_selected)
         self.table.cellClicked.connect(self.cue_clicked)
         self.table.cellDoubleClicked.connect(lambda row, col: self.seek(self.project.cues[row].start) if col == 0 else None)
-        leftlayout.addWidget(self.table, 3)
+        phrase_layout.addWidget(self.table)
+        self.list_stack = QStackedWidget()
+        self.list_stack.addWidget(phrase_page)
+        self.list_stack.addWidget(self.make_overlay_page())
+        leftlayout.addWidget(self.list_stack, 3)
+        self.preview.overlayPicked.connect(self.overlay_picked)
+        self.preview.overlayEditStarted.connect(self.overlay_edit_started)
+        self.preview.overlayEdited.connect(self.overlay_edited)
+        self.preview.overlayEditFinished.connect(self.overlay_edit_finished)
         self.splitter.addWidget(left)
         self.tabs = QTabWidget()
         self.tabs.setMinimumWidth(345)
@@ -325,7 +347,9 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.tabs.addTab(self.make_palette_panel(), tr('Paletas'))
         self.sub_tab = self.make_sub_panel()
         self.tabs.addTab(self.sub_tab, tr('Subfrases'))
+        self.tabs.addTab(self.make_overlay_panel(), tr('Textos'))
         self.tabs.addTab(self.make_effect_panel(), tr('Efectos'))
+        self.tabs.currentChanged.connect(lambda: self.set_texts_mode(self.texts_mode()))
         self.splitter.addWidget(self.tabs)
         self.splitter.setSizes([1070, 390])
         self.statusBar().showMessage(tr('Demo lista. Carga tu medio e importa la letra para comenzar.'))
@@ -499,6 +523,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             self.fill_canvas_controls()
             self.refresh_text_area()
             self.refresh_blocks()
+            self.refresh_overlays()
             self.match_media.setChecked(s.match_media)
             self.update_source_label()
             cue = self.selected_cue()

@@ -16,6 +16,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QTransform,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -40,7 +41,7 @@ from PySide6.QtWidgets import (
 
 from .i18n import tr
 from .model import BREAK_MARK, MIN_TEXT_AREA, text_area, time_text
-from .render import Renderer
+from .render import Renderer, overlay_alpha
 
 LOGO_PATH = Path(__file__).resolve().parent / 'assets' / 'logo.svg'
 
@@ -467,7 +468,14 @@ class Preview(QWidget):
     areaDrawn = Signal(QRectF)
     areaToolEnded = Signal()
     doubleClicked = Signal()
+    # Extra texts (Texts tab): pick one with a click, drag to move, the corner square scales,
+    # the round handle rotates. The preview changes the text itself while dragging.
+    overlayPicked = Signal(str)
+    overlayEditStarted = Signal(str)
+    overlayEdited = Signal(str)
+    overlayEditFinished = Signal(str)
     BACKDROP = '#080e18'
+    HANDLE = 7  # Widget pixels.
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -481,6 +489,9 @@ class Preview(QWidget):
         self.area_tool = False
         self._drag_start = None
         self._drag_rect = None
+        self.overlay_mode = False
+        self.overlay_uid = ''
+        self._overlay_drag = None
         self.setMinimumSize(360, 200)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -495,11 +506,13 @@ class Preview(QWidget):
         scale = min(self.width() / s.width, self.height() / s.height)
         return scale, (self.width() - s.width * scale) / 2, (self.height() - s.height * scale) / 2
 
-    def to_canvas(self, point):
+    def to_canvas(self, point, clamp=True):
         s = self.project.style
         scale, dx, dy = self.canvas_transform()
-        return QPointF(min(max((point.x() - dx) / scale, 0), s.width),
-                       min(max((point.y() - dy) / scale, 0), s.height))
+        x, y = (point.x() - dx) / scale, (point.y() - dy) / scale
+        if not clamp:  # Text handles may sit outside the canvas.
+            return QPointF(x, y)
+        return QPointF(min(max(x, 0), s.width), min(max(y, 0), s.height))
 
     def set_area_tool(self, on):
         on = bool(on) and self.project is not None
@@ -534,6 +547,8 @@ class Preview(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
             p.drawLine(QPointF((x0 + x1) / 2, y0), QPointF((x0 + x1) / 2, y1))
+        if self.overlay_mode and not isinstance(self.window(), FullscreenView):
+            self.draw_overlay_frames(p, project, scale)
         if self.area_tool and self._drag_rect is not None:
             r = self._drag_rect
             outside = QPainterPath()
@@ -556,8 +571,137 @@ class Preview(QWidget):
             p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         p.end()
 
+    # --- Extra texts ------------------------------------------------------------------------
+    def set_overlay_mode(self, on, uid=''):
+        self.overlay_mode = bool(on)
+        self.overlay_uid = uid or ''
+        self._overlay_drag = None
+        self.setMouseTracking(self.overlay_mode)
+        if not self.overlay_mode:
+            self.unsetCursor()
+        self.update()
+
+    def overlay_by_uid(self, uid):
+        return next((o for o in self.project.overlays if o.uid == uid), None) if self.project else None
+
+    def overlay_transform(self, overlay):
+        s = self.project.style
+        return QTransform().translate(overlay.x * s.width, overlay.y * s.height).rotate(overlay.rotation)
+
+    def overlay_handles(self, overlay):
+        """Canvas points of the scale (bottom-right corner) and rotation (above the top) handles."""
+        _, box = self.renderer.overlay_geometry(self.effective_project(), overlay)
+        scale = self.canvas_transform()[0]
+        t = self.overlay_transform(overlay)
+        return t.map(box.bottomRight()), t.map(QPointF(0, box.top() - 26 / scale))
+
+    def overlay_at(self, point):
+        """Top-most extra text under a canvas point: the selected one, then those showing now."""
+        project = self.effective_project()
+        pad = 6 / self.canvas_transform()[0]
+        candidates = sorted(project.overlays, key=lambda o: (o.uid == self.overlay_uid, o.layer), reverse=True)
+        for overlay in candidates:
+            if overlay.uid != self.overlay_uid and not overlay_alpha(overlay, self.time):
+                continue
+            _, box = self.renderer.overlay_geometry(project, overlay)
+            local, ok = self.overlay_transform(overlay).inverted()
+            if ok and box.adjusted(-pad, -pad, pad, pad).contains(local.map(point)):
+                return overlay
+        return None
+
+    def overlay_grab(self, point):
+        """(overlay, mode) under a canvas point: mode is scale, rotate or move."""
+        selected = self.overlay_by_uid(self.overlay_uid)
+        reach = (self.HANDLE + 4) / self.canvas_transform()[0]
+        if selected is not None:
+            corner, knob = self.overlay_handles(selected)
+            if math.dist((point.x(), point.y()), (knob.x(), knob.y())) <= reach:
+                return selected, 'rotate'
+            if math.dist((point.x(), point.y()), (corner.x(), corner.y())) <= reach:
+                return selected, 'scale'
+        overlay = self.overlay_at(point)
+        return (overlay, 'move') if overlay is not None else (None, None)
+
+    def draw_overlay_frames(self, p, project, scale):
+        p.setClipping(False)  # Handles of a text near the edge may sit outside the canvas.
+        for overlay in project.overlays:
+            selected = overlay.uid == self.overlay_uid
+            if not selected and not overlay_alpha(overlay, self.time):
+                continue
+            _, box = self.renderer.overlay_geometry(project, overlay)
+            p.save()
+            p.setTransform(self.overlay_transform(overlay), True)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            if selected:
+                p.setPen(QPen(QColor('#ffe49c'), 1.5 / scale, Qt.PenStyle.DashLine))
+                p.drawRect(box)
+                p.setPen(QPen(QColor('#ffe49c'), 1.5 / scale))
+                p.drawLine(QPointF(0, box.top()), QPointF(0, box.top() - 26 / scale))
+                p.setBrush(QColor('#ffe49c'))
+                p.drawEllipse(QPointF(0, box.top() - 26 / scale), self.HANDLE / scale, self.HANDLE / scale)
+                h = self.HANDLE / scale
+                p.drawRect(QRectF(box.right() - h, box.bottom() - h, 2 * h, 2 * h))
+            else:
+                p.setPen(QPen(QColor(255, 228, 156, 110), 1 / scale, Qt.PenStyle.DotLine))
+                p.drawRect(box)
+            p.restore()
+
+    def overlay_press(self, event):
+        point = self.to_canvas(event.position(), clamp=False)
+        overlay, mode = self.overlay_grab(point)
+        if overlay is None:
+            return False
+        if overlay.uid != self.overlay_uid:
+            self.overlay_uid = overlay.uid
+            self.overlayPicked.emit(overlay.uid)
+        s = self.project.style
+        center = QPointF(overlay.x * s.width, overlay.y * s.height)
+        self._overlay_drag = (overlay.uid, mode, point, center, overlay.x, overlay.y, overlay.size,
+                              max(1.0, math.dist((point.x(), point.y()), (center.x(), center.y()))))
+        self.overlayEditStarted.emit(overlay.uid)
+        self.update()
+        return True
+
+    def overlay_move(self, event):
+        uid, mode, grab, center, x, y, size, distance = self._overlay_drag
+        overlay = self.overlay_by_uid(uid)
+        if overlay is None:
+            return
+        s = self.project.style
+        point = self.to_canvas(event.position(), clamp=False)
+        if mode == 'move':
+            overlay.x = round(min(1.5, max(-.5, x + (point.x() - grab.x()) / s.width)), 4)
+            overlay.y = round(min(1.5, max(-.5, y + (point.y() - grab.y()) / s.height)), 4)
+        elif mode == 'scale':
+            now = math.dist((point.x(), point.y()), (center.x(), center.y()))
+            overlay.size = int(min(600, max(6, round(size * now / distance))))
+        else:
+            angle = math.degrees(math.atan2(point.y() - center.y(), point.x() - center.x())) + 90
+            angle = (angle + 180) % 360 - 180
+            step = 15 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0
+            if step:
+                angle = round(angle / step) * step
+            elif abs(angle) < 3:
+                angle = 0.0  # Straight is easy to hit.
+            overlay.rotation = round(angle, 1)
+        self.overlayEdited.emit(uid)
+        self.update()
+
+    def overlay_hover(self, event):
+        _overlay, mode = self.overlay_grab(self.to_canvas(event.position(), clamp=False))
+        cursors = {'move': Qt.CursorShape.SizeAllCursor, 'scale': Qt.CursorShape.SizeFDiagCursor,
+                   'rotate': Qt.CursorShape.CrossCursor}
+        if mode in cursors:
+            self.setCursor(cursors[mode])
+        else:
+            self.unsetCursor()
+
     def mousePressEvent(self, event):
         self.setFocus()
+        if (self.overlay_mode and not self.area_tool and event.button() == Qt.MouseButton.LeftButton
+                and self.project is not None and self.overlay_press(event)):
+            event.accept()
+            return
         if self.area_tool and event.button() == Qt.MouseButton.LeftButton:
             self._drag_start = self.to_canvas(event.position())
             self._drag_rect = None
@@ -566,6 +710,12 @@ class Preview(QWidget):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
+        if self._overlay_drag is not None:
+            self.overlay_move(event)
+            event.accept()
+            return
+        if self.overlay_mode and not self.area_tool and self.project is not None:
+            self.overlay_hover(event)
         if self.area_tool and self._drag_start is not None:
             self._drag_rect = QRectF(self._drag_start, self.to_canvas(event.position())).normalized()
             self.update()
@@ -574,6 +724,12 @@ class Preview(QWidget):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
+        if self._overlay_drag is not None:
+            uid = self._overlay_drag[0]
+            self._overlay_drag = None
+            self.overlayEditFinished.emit(uid)
+            event.accept()
+            return
         if self.area_tool and self._drag_start is not None and event.button() == Qt.MouseButton.LeftButton:
             rect = QRectF(self._drag_start, self.to_canvas(event.position())).normalized()
             self._drag_start = self._drag_rect = None
@@ -867,6 +1023,85 @@ class RangeTimeline(QWidget):
                 self.barChanged.emit(index, round(start, 3), round(end, 3))
             self.update()
         super().mouseReleaseEvent(event)
+
+
+class LayerTimeline(RangeTimeline):
+    """Timeline of the extra texts: one lane per layer (the highest on top) over the song's
+    audio. Drag a bar to change its time, or up/down to change its layer; the wheel zooms."""
+    barMoved = Signal(int, float, float, int)  # index, start, end, layer
+
+    def __init__(self, parent=None):
+        super().__init__(1, parent)
+        self.full = (0.0, 1.0)
+        self._zoomed = False
+        self._lane = None
+        self.setToolTip(tr('Clic: buscar. Arrastra una barra para cambiar su tiempo, o hacia arriba/abajo para '
+                           'cambiar su capa. Rueda del mouse: zoom.'))
+
+    def set_lanes(self, lanes):
+        super().set_lanes(lanes)
+        self.setMinimumHeight(self.TOP + min(self.lanes, 3) * self.LANE + 8)
+
+    def layer_lane(self, layer):
+        return self.lanes - 1 - layer
+
+    def lane_at(self, y):
+        return int(min(self.lanes - 1, max(0, (y - self.TOP) // self.LANE)))
+
+    def bar_rect(self, bar, start=None, end=None):
+        if self._drag is not None and self._lane is not None and self.bars[self._drag[0]] is bar:
+            bar = bar._replace(lane=self._lane)
+        return super().bar_rect(bar, start, end)
+
+    def set_full(self, lo, hi):
+        """Whole song; keeps the current zoom when it still fits."""
+        self.full = (lo, max(lo + .1, hi))
+        a, b = self.span
+        if not self._zoomed or not (lo <= a < b <= self.full[1]) or b - a < .2:
+            self.span, self._zoomed = self.full, False
+
+    def wheelEvent(self, event):
+        lo, hi = self.full
+        a, b = self.span
+        k = .8 if event.angleDelta().y() > 0 else 1.25
+        t = self.x_time(event.position().x())
+        width = min(hi - lo, max(1.0, (b - a) * k))
+        a = min(max(lo, t - (t - a) * width / max(.001, b - a)), hi - width)
+        self.span = (a, a + width)
+        self._zoomed = width < hi - lo
+        self.update()
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        if self._drag is not None and self._drag[1] == 'move':
+            self._lane = self.lane_at(event.position().y())
+            self.update()
+
+    def mouseReleaseEvent(self, event):
+        self._scrub = False
+        if self._drag is not None:
+            index, mode, _grab, start, end = self._drag
+            bar = self.bars[index]
+            lane = self._lane if mode == 'move' and self._lane is not None else bar.lane
+            self._drag, self._lane = None, None
+            if (round(start, 3), round(end, 3), lane) != (round(bar.start, 3), round(bar.end, 3), bar.lane):
+                self.barMoved.emit(index, round(start, 3), round(end, 3), self.lanes - 1 - lane)
+            self.update()
+        QWidget.mouseReleaseEvent(self, event)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setPen(QColor(147, 165, 191, 150))
+        font = p.font()
+        font.setPointSizeF(max(6.5, font.pointSizeF() - 1.5))
+        p.setFont(font)
+        for lane in range(self.lanes):
+            rect = self.lane_rect(lane)
+            p.drawText(rect.adjusted(0, 0, -6, 0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                       tr('Capa {0}').format(self.lanes - 1 - lane))
+        p.end()
 
 
 class Waveform(QWidget):

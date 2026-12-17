@@ -307,7 +307,7 @@ class WindowTests(unittest.TestCase):
 
     def test_tabs(self):
         w = self.w
-        self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())][-3:], ['Paletas', 'Subfrases', 'Efectos'])
+        self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())][-4:], ['Paletas', 'Subfrases', 'Textos', 'Efectos'])
 
     def test_effects_per_track(self):
         w = self.w

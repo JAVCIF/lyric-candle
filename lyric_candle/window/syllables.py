@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from ..i18n import tr
 from ..model import (
     BREAK_MARK,
+    TRACKS,
     add_span,
     animation_to_elapsed,
     parse_time,
@@ -45,6 +46,12 @@ class SyllableMixin:
 
     def make_span_panel(self):
         scroll, layout = self.scroll_panel()
+        # Marks go on the selected phrase or on one of its sub-lines (backing vocals).
+        self.span_owner_combo = QComboBox()
+        self.span_owner_combo.setToolTip(tr('Las subfrases se marcan igual que su frase y se repintan con el efecto de la '
+                                            'línea a la que acompañan.'))
+        self.span_owner_combo.currentIndexChanged.connect(lambda: None if self.loading else self.refresh_spans())
+        layout.addWidget(self.span_owner_combo)
         self.track = QComboBox()
         self.track.addItem(tr('Original'), 'original')
         self.track.addItem(tr('Traducción'), 'translation')
@@ -117,12 +124,47 @@ class SyllableMixin:
         layout.addStretch()
         return scroll
 
+    def span_owner(self):
+        """Phrase or sub-line whose syllable marks the tab shows."""
+        cue = self.selected_cue()
+        index = self.span_owner_combo.currentData()
+        if cue is not None and isinstance(index, int) and 0 <= index < len(cue.subs):
+            return cue.subs[index]
+        return cue
+
+    def choose_span_owner(self, line):
+        """Open the Syllables tab on a sub-line of the selected phrase."""
+        cue = self.selected_cue()
+        if cue is None or line not in cue.subs:
+            return
+        self.refresh_spans()
+        self.span_owner_combo.setCurrentIndex(max(0, self.span_owner_combo.findData(cue.subs.index(line))))
+        if line.tracks in TRACKS:
+            self.track.setCurrentIndex(max(0, self.track.findData(line.tracks)))
+        self.tabs.setCurrentIndex(1)
+        self.refresh_spans()
+
+    def fill_span_owners(self):
+        cue = self.selected_cue()
+        combo = self.span_owner_combo
+        current = combo.currentData()
+        if getattr(self, '_span_owner_cue', None) != (cue.uid if cue else None):
+            current = -1  # Another phrase: start on the phrase itself.
+            self._span_owner_cue = cue.uid if cue else None
+        combo.clear()
+        combo.addItem(tr('Frase'), -1)
+        for index, line in enumerate(cue.subs if cue else []):
+            text = (line.original or line.translation).replace('\n', ' ') or tr('(sin texto)')
+            combo.addItem(tr('Subfrase {0} · {1}').format(index + 1, text), index)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.setVisible(bool(cue and cue.subs))
+
     def span_bar_selected(self, index):
         if 0 <= index < self.span_table.rowCount():
             self.span_table.selectRow(index)
 
     def span_bar_changed(self, index, start, end):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         spans = cue.spans(self.track.currentData() or 'original') if cue else []
         if not 0 <= index < len(spans):
             return
@@ -154,7 +196,8 @@ class SyllableMixin:
         was_loading = self.loading
         self.loading = True
         try:
-            cue = self.selected_cue()
+            self.fill_span_owners()
+            cue = self.span_owner()
             track = self.track.currentData() or 'original'
             text = getattr(cue, track) if cue else ''
             self.span_text.setPlainText(text)
@@ -180,7 +223,7 @@ class SyllableMixin:
             self.loading = was_loading
 
     def selected_text_range(self):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         cursor = self.span_text.textCursor()
         if not cue or not cursor.hasSelection():
             raise ValueError(tr('Selecciona primero la sílaba o parte del texto en el recuadro superior.'))
@@ -194,7 +237,7 @@ class SyllableMixin:
         return begin, end, text[begin:end]
 
     def mark_selection(self):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if not cue:
             return
         try:
@@ -218,7 +261,11 @@ class SyllableMixin:
             return
         track = self.track.currentData()
         matches = []
-        for cue in self.project.cues:
+        owner = self.span_owner()
+        # A fragment marked on a sub-line repeats on the other sub-lines; on a phrase, on phrases.
+        owners = ([line for c in self.project.cues for line in c.subs] if owner is not None and owner is not self.selected_cue()
+                  else self.project.cues)
+        for cue in owners:
             text = getattr(cue, track)
             offset = 0
             while True:
@@ -237,7 +284,7 @@ class SyllableMixin:
         self.statusBar().showMessage(tr('{0} marca(s) creada(s). Revisa sus tiempos estimados.').format(len(matches)), 8000)
 
     def apply_split(self):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if not cue:
             return
         marked = self.split_edit.text().replace(BREAK_MARK, '\n')  # ↵ stands for a line break.
@@ -253,7 +300,7 @@ class SyllableMixin:
     def span_cell_changed(self, item):
         if self.loading:
             return
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if not cue:
             return
         row, col = item.row(), item.column()
@@ -285,7 +332,7 @@ class SyllableMixin:
         self.refresh_spans()
 
     def span_double_click(self, row, col):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if not cue:
             return
         span = cue.spans(self.track.currentData())[row]
@@ -302,7 +349,7 @@ class SyllableMixin:
         return sorted({idx.row() for idx in self.span_table.selectionModel().selectedRows()})
 
     def auto_spans(self):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if cue:
             self.record()
             propose_spans(cue, self.track.currentData())
@@ -310,7 +357,7 @@ class SyllableMixin:
             self.statusBar().showMessage(tr('Reparto estimado aplicado. No se ha analizado la voz.'), 7000)
 
     def snap_audio(self):
-        cue = self.selected_cue()
+        cue = self.span_owner()
         if cue is None:
             return
         if not self.waveform.peaks:
@@ -377,7 +424,7 @@ class SyllableMixin:
             self.tabs.setCurrentIndex(1)
 
     def remove_spans(self):
-        cue, rows = self.selected_cue(), self.span_rows()
+        cue, rows = self.span_owner(), self.span_rows()
         if cue and rows:
             self.record()
             spans = cue.spans(self.track.currentData())
@@ -386,7 +433,7 @@ class SyllableMixin:
             self.changed(panels=True)
 
     def bulk_color(self):
-        cue, rows = self.selected_cue(), self.span_rows()
+        cue, rows = self.span_owner(), self.span_rows()
         if not cue or not rows:
             self.statusBar().showMessage(tr('Selecciona una o varias filas de sílabas (Ctrl / Shift).'), 5000)
             return
@@ -398,7 +445,7 @@ class SyllableMixin:
             self.changed(panels=True)
 
     def inherit_spans(self):
-        cue, rows = self.selected_cue(), self.span_rows()
+        cue, rows = self.span_owner(), self.span_rows()
         if cue and rows:
             self.record()
             for row in rows:

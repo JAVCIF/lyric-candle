@@ -116,6 +116,47 @@ class SubLine:
     position: str = ''  # auto / below / above; '' = the general setting.
     tracks: str = 'both'  # Lines it goes with: both, or only original / translation.
     font: str = ''  # '' = the sub-line font of Design (or the lyrics font).
+    original_spans: list[Span] = field(default_factory=list)  # Syllables, times relative to start.
+    translation_spans: list[Span] = field(default_factory=list)
+    # A sub-line has no repaint interval or keyframes of its own: with these it goes through
+    # the same syllable tools and drawing as a phrase.
+    paint_start = 0.0
+    paint_end = None
+    keyframes = ()
+    use_keyframes = False
+    keyframe_scope = 'all'
+
+    @property
+    def duration(self):
+        return self.end - self.start
+
+    def spans(self, track):
+        return self.original_spans if track == 'original' else self.translation_spans
+
+
+OVERLAY_ALIGNS = ('left', 'center', 'right')
+
+
+@dataclass
+class Overlay:
+    """Extra text over the video (a sign, a caption) with its own timing, independent of the
+    lyrics. Higher layers are drawn on top."""
+    uid: str = field(default_factory=lambda: uuid.uuid4().hex)
+    start: float = 0.0
+    end: float = 3.0
+    text: str = ''
+    layer: int = 0
+    x: float = .5  # Centre, as a fraction of the canvas width / height.
+    y: float = .5
+    size: int = 48  # Pixels on the canvas.
+    rotation: float = 0.0  # Degrees, clockwise.
+    color: str = '#FFFFFF'
+    outline: str = '#000000'
+    outline_width: float = 0.0
+    font: str = ''  # '' = the lyrics font.
+    align: str = 'center'
+    fade_in: float = .3
+    fade_out: float = .3
 
     @property
     def duration(self):
@@ -211,6 +252,7 @@ class Project:
     style: Style = field(default_factory=Style)
     cues: list[Cue] = field(default_factory=list)
     palettes: list[Palette] = field(default_factory=list)
+    overlays: list[Overlay] = field(default_factory=list)  # Extra texts (Texts tab).
     playhead: float = 0.0  # Saved view position; does not affect export duration.
     text_drafts: dict[str, dict[str, str]] = field(default_factory=dict)
 
@@ -311,6 +353,15 @@ def retime_cue(cue: Cue, previous_duration: float):
             span.start *= ratio
             span.finish *= ratio
     clamp_cue(cue)
+
+
+def retime_sub(line: SubLine, previous_duration: float):
+    """Syllable marks of a resized sub-line keep their place in proportion."""
+    ratio = line.duration / max(0.001, previous_duration)
+    for track in TRACKS:
+        for span in line.spans(track):
+            span.start = min(span.start * ratio, max(0.0, line.duration - .01))
+            span.finish = min(line.duration, max(span.start + .01, span.finish * ratio))
 
 
 def keyframe_points(cue: Cue):
@@ -542,6 +593,47 @@ def valid_effect(key, value):
     return _number(value, *limits[key])
 
 
+def _clean_spans(text, spans, duration):
+    """Syllable marks of a sub-line that fit its text and time; hand-edited leftovers are dropped."""
+    kept, previous = [], 0
+    for span in sorted((x for x in spans if isinstance(x.begin, int) and isinstance(x.end, int)
+                        and not isinstance(x.begin, bool) and not isinstance(x.end, bool)), key=lambda x: x.begin):
+        if not (previous <= span.begin < span.end <= len(text)) or not (_number(span.start, 0, 36000)
+                                                                       and _number(span.finish, 0, 36000)):
+            continue
+        span.start = min(span.start, max(0.0, duration - .01))
+        span.finish = min(duration, max(span.start + .01, span.finish))
+        span.enabled = bool(span.enabled)
+        span.color = span.color if isinstance(span.color, str) and COLOR_RE.match(span.color) else ''
+        span.lift = span.lift if _number(span.lift, -100, 160) else None
+        span.scale = span.scale if _number(span.scale, .5, 3) else None
+        kept.append(span)
+        previous = span.end
+    return kept
+
+
+def _valid_overlay(o):
+    """Keep an extra text when its timing is usable; fix out-of-range settings to defaults."""
+    if not (isinstance(o.uid, str) and isinstance(o.text, str) and _number(o.start, 0, 360000)
+            and _number(o.end, 0, 360000) and o.end > o.start):
+        return False
+    defaults = Overlay()
+    checks = {'layer': lambda v: isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 20,
+              'x': lambda v: _number(v, -.5, 1.5), 'y': lambda v: _number(v, -.5, 1.5),
+              'size': lambda v: isinstance(v, int) and not isinstance(v, bool) and 6 <= v <= 600,
+              'rotation': lambda v: _number(v, -360, 360),
+              'color': lambda v: isinstance(v, str) and bool(COLOR_RE.match(v)),
+              'outline': lambda v: isinstance(v, str) and bool(COLOR_RE.match(v)),
+              'outline_width': lambda v: _number(v, 0, 40),
+              'font': lambda v: isinstance(v, str) and len(v) <= 120,
+              'align': lambda v: v in OVERLAY_ALIGNS,
+              'fade_in': lambda v: _number(v, 0, 30), 'fade_out': lambda v: _number(v, 0, 30)}
+    for key, ok in checks.items():
+        if not ok(getattr(o, key)):
+            setattr(o, key, getattr(defaults, key))
+    return True
+
+
 def _check_blocks(project):
     """Palettes, mid-phrase changes, backing vocals and per-track effects of a loaded file."""
     s = project.style
@@ -588,6 +680,9 @@ def _check_blocks(project):
             sub.position = sub.position if sub.position in SUB_POSITIONS else ''
             sub.tracks = sub.tracks if sub.tracks in ('both', *TRACKS) else 'both'
             sub.font = sub.font[:120] if isinstance(sub.font, str) else ''
+            for track in TRACKS:
+                setattr(sub, track + '_spans', _clean_spans(getattr(sub, track), sub.spans(track), sub.duration))
+    project.overlays = [o for o in project.overlays if _valid_overlay(o)]
     if s.effects_scope not in ('global', 'track'):
         s.effects_scope = 'global'
     track_effects = s.track_effects if isinstance(s.track_effects, dict) else {}
@@ -617,9 +712,15 @@ def from_dict(data, base: Path | None = None, strict=True):
         cp['timed'] = bool(cp.get('timed', True))
         cp['color_ranges'] = [ColorRange(**_filtered(ColorRange, c)) for c in _dicts(item.get('color_ranges'))]
         cp['color_marks'] = [ColorMark(**_filtered(ColorMark, c)) for c in _dicts(item.get('color_marks'))]
-        cp['subs'] = [SubLine(**_filtered(SubLine, c)) for c in _dicts(item.get('subs'))]
+        cp['subs'] = []
+        for c in _dicts(item.get('subs')):
+            sub = SubLine(**_filtered(SubLine, c))
+            for key in ('original_spans', 'translation_spans'):
+                setattr(sub, key, [Span(**_filtered(Span, x)) for x in _dicts(c.get(key))])
+            cp['subs'].append(sub)
         params['cues'].append(Cue(**cp))
     params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]
+    params['overlays'] = [Overlay(**_filtered(Overlay, c)) for c in _dicts(data.get('overlays'))]
     for key in ('media', 'image', 'video'):
         if params.get(key) and base:
             params[key] = locate_asset(params[key], str(data.get(key + '_absolute') or ''), base)

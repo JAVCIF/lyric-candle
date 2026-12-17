@@ -61,7 +61,8 @@ entre partes (<code>vuel|ve a bri|llar</code>). <b>Repetir en frases</b> marca l
 <li>En <b>Paletas</b> creas colores para verso, coro… y los asignas a frases. Su línea de tiempo marca rangos
 (<b>Inicio aquí</b> / <b>Fin aquí</b>) desde donde la frase cambia de paleta hasta que termina; <b>Color por selección</b>
 pinta solo unas letras («die» en rojo) o cambia de paleta desde ahí en adelante.</li>
-<li>En <b>Subfrases</b>: coros o voces de fondo como barras en el tiempo, cada parte junto a su línea, más chicas y entre paréntesis.</li>
+<li>En <b>Subfrases</b>: coros o voces de fondo como barras en el tiempo, cada parte junto a su línea, más chicas y entre paréntesis. También se les marcan sílabas.</li>
+<li>En <b>Textos</b>: carteles o notas sobre el video, con su tiempo, capa, posición, tamaño, giro y fundidos; se arrastran en la vista previa.</li>
 <li>En <b>Keyframes</b> defines cuándo llega cada frase a cada % de su animación: sostener una vocal, acelerar el final…
 <b>Bloquear tiempo (X)</b> o <b>Bloquear avance (Y)</b> limitan el arrastre de los puntos.</li>
 </ul>
@@ -166,7 +167,8 @@ between parts (<code>shi|ning a|gain</code>). <b>Repeat in lines</b> marks the s
 <li>In <b>Palettes</b> you create colours for verse, chorus… and assign them to lines. Its timeline marks ranges
 (<b>Start here</b> / <b>End here</b>) from which the line switches palette until it ends; <b>Colour by selection</b>
 colours just some letters ("die" in red) or switches palette from there on.</li>
-<li>In <b>Sub-lines</b>: choruses or backing vocals as bars in time, each part by its own line, smaller and in parentheses.</li>
+<li>In <b>Sub-lines</b>: choruses or backing vocals as bars in time, each part by its own line, smaller and in parentheses. They can have syllable marks too.</li>
+<li>In <b>Texts</b>: signs or notes over the video, with their own time, layer, position, size, rotation and fades; drag them in the preview.</li>
 <li>In <b>Keyframes</b> you decide when a line reaches each % of its animation: hold a vowel, speed up the end…
 <b>Lock time (X)</b> or <b>Lock progress (Y)</b> restrict how points are dragged.</li>
 </ul>

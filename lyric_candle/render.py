@@ -251,6 +251,18 @@ def line_positions(style, widths, ascents, descents):
     return list(zip(xs, ys))
 
 
+def overlay_alpha(overlay, t):
+    """Opacity of an extra text at t: 0 outside its time, fading in and out at its edges."""
+    if not overlay.start <= t < overlay.end:
+        return 0.0
+    alpha = 1.0
+    if overlay.fade_in > 0:
+        alpha = min(alpha, (t - overlay.start) / overlay.fade_in)
+    if overlay.fade_out > 0:
+        alpha = min(alpha, (overlay.end - t) / overlay.fade_out)
+    return clamp(alpha)
+
+
 def video_fade(project, t):
     """Black over a separate background video once it has ended: 0 (none) to 1 (fully black)."""
     end = project.video_length
@@ -271,6 +283,7 @@ class Renderer:
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if not transparent:
             self.draw_background(p, project, video, t)
+        self.draw_overlays(p, project, t)
         tracks = shown_tracks(s)
         self.bases = phrase_bases(project)
         for cue in project.cues:
@@ -357,15 +370,20 @@ class Renderer:
     def sub_row(style, line, track, index):
         """(geometry, gap) of one part of a sub-line, or None when that part has no text or the
         sub-line goes only with the other line."""
-        text = getattr(line, track).strip()
+        raw = getattr(line, track)
+        text = raw.strip()
         if not text or line.tracks not in ('both', track):
             return None
+        shift = -(len(raw) - len(raw.lstrip()))  # Syllable marks count from the untrimmed text.
         if style.sub_parentheses and not (text.startswith('(') and text.endswith(')')):
             text = f'({text})'
+            shift += 1
+        marked = tuple((max(0, span.begin + shift), min(len(text), span.end + shift)) for span in line.spans(track))
+        marked = tuple(m for m in marked if m[0] < m[1])
         size = style.sub_size if index == 0 else max(8, round(style.sub_size * style.secondary_size / max(1, style.size)))
         side = line_sides(style.position)[index]
         font = line.font or style.sub_font or style.font
-        return geometry(text, font, size, (), side), max(3.0, size * .25)
+        return geometry(text, font, size, marked, side), max(3.0, size * .25)
 
     def overflow(self, project, cue):
         """True when a line is wider than the text area or the lines do not fit in its height."""
@@ -473,7 +491,7 @@ class Renderer:
             p.restore()
         p.restore()
 
-    def sub_layout(self, project, cue, line):
+    def sub_layout(self, project, cue, line, with_track=False):
         """Rows of a sub-line: (geometry, (x, baseline)) per shown track, each part next to its
         own line. below / above: always that side (the phrase layout already made room);
         auto: below, or above when below would leave the text area or cover another line."""
@@ -501,12 +519,13 @@ class Renderer:
             taken.append((top, top + height))
             side = line_sides(s.position)[i]
             x = x0 if side == 'left' else x1 - g.width if side == 'right' else x0 + (x1 - x0 - g.width) / 2
-            placed.append((g, (x, top + g.ascent)))
+            placed.append((g, (x, top + g.ascent), track) if with_track else (g, (x, top + g.ascent)))
         return placed
 
     def draw_subs(self, p, project, t):
-        """Backing vocals: own timing and plain repaint; colours of their palette, or of their
-        phrase at that moment (including its mid-phrase changes)."""
+        """Backing vocals: own timing; each part painted like the line it goes with (its effect
+        mode, syllable marks included); colours of their palette, or of their phrase at that
+        moment (including its mid-phrase changes)."""
         s = project.style
         base = track_style(s, s.primary)
         for cue in project.cues:
@@ -514,14 +533,46 @@ class Renderer:
                 alpha = visibility(line, t, base)
                 if not alpha:
                     continue
-                colors = (palette_colors(project, line.palette, base) if line.palette else
-                          cue_colors(project, cue, t - cue.start, base, self.base_palette(project, cue)))
-                # Smaller text: the outline shrinks in proportion so the letters stay readable.
-                colors['outline_width'] *= min(1.0, s.sub_size / max(1, s.size))
-                style = replace(base, **colors)
-                progress = clamp((t - line.start) / max(0.001, line.duration))
-                for g, (x, y) in self.sub_layout(project, cue, line):
-                    self.draw_line(p, g, [], x, y, style, alpha, progress, 0.0, cue, 0.0)
+                elapsed = t - line.start
+                progress = clamp(elapsed / max(0.001, line.duration))
+                for g, (x, y), track in self.sub_layout(project, cue, line, with_track=True):
+                    ts = track_style(s, track)
+                    colors = (palette_colors(project, line.palette, ts) if line.palette else
+                              cue_colors(project, cue, t - cue.start, ts, self.base_palette(project, cue)))
+                    # Smaller text: the outline shrinks in proportion so the letters stay readable.
+                    colors['outline_width'] *= min(1.0, s.sub_size / max(1, s.size))
+                    self.draw_line(p, g, line.spans(track), x, y, replace(ts, **colors), alpha, progress,
+                                   elapsed, line, elapsed)
+
+    # --- Extra texts (Texts tab) ---------------------------------------------------------
+    @staticmethod
+    def overlay_geometry(project, overlay):
+        """Layout of an extra text with its centre at (0, 0): (geometry, box)."""
+        text = overlay.text if overlay.text.strip() else ' '
+        g = geometry(text, overlay.font or project.style.font, overlay.size, (), overlay.align)
+        top = -(g.ascent + g.descent) / 2
+        return g, QRectF(-g.width / 2, top, g.width, g.ascent + g.descent)
+
+    def draw_overlays(self, p, project, t):
+        """Extra texts over the video, by layer (higher on top), with their fades."""
+        s = project.style
+        for overlay in sorted(project.overlays, key=lambda o: o.layer):
+            alpha = overlay_alpha(overlay, t)
+            if not alpha or not overlay.text.strip():
+                continue
+            g, box = self.overlay_geometry(project, overlay)
+            p.save()
+            p.translate(overlay.x * s.width, overlay.y * s.height)
+            p.rotate(overlay.rotation)
+            p.translate(box.left(), box.top() + g.ascent)
+            p.setOpacity(alpha)
+            pen = (QPen(QColor(overlay.outline), overlay.outline_width, Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin) if overlay.outline_width > 0 else None)
+            for run in g.runs:
+                if pen is not None:  # Outline under the fill, so thin letters keep their shape.
+                    p.strokePath(run.path, pen)
+                p.fillPath(run.path, QColor(overlay.color))
+            p.restore()
 
     def frame(self, project, t, video=None, transparent=False):
         """RGBA8888 frame for FFmpeg. With transparent=True the alpha channel is straight
