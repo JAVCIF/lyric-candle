@@ -110,6 +110,13 @@ class OverlayRenderTests(unittest.TestCase):
         self.assertGreater(y1 - y0, 2 * (x1 - x0))  # Turned upright around its centre.
         self.assertAlmostEqual((x0 + x1) / 2, 80, delta=6)
 
+    def test_alpha_export_keeps_the_texts(self):
+        project = plain(start=0, end=3, text='HHHH', size=60, color='#FF0000', fade_in=0, fade_out=0)
+        image = Renderer().frame(project, 1, transparent=True)  # The frame ProRes 4444 receives.
+        alphas = [image.pixelColor(x, 90).alpha() for x in range(0, 320, 2)]
+        self.assertGreater(max(alphas), 250)  # The text is opaque…
+        self.assertEqual(image.pixelColor(5, 5).alpha(), 0)  # …and the rest transparent.
+
     def test_sub_line_marks_follow_the_parentheses(self):
         project = Project(duration=10)
         line = SubLine(start=0, end=2, original='koisuru', original_spans=[Span(0, 3, 0, .5), Span(3, 7, .5, 1.5)])
