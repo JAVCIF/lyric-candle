@@ -2,6 +2,8 @@
 by layers that replace the phrase table and the waveform while the tab is open."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -139,7 +141,7 @@ class OverlayMixin:
         form.addRow(tr('Contorno'), self.overlay_outline)
         number('outline_width', 0, 40, 1, .5, tr('Grosor'), ' px')
         self.overlay_font_own, self.overlay_font = self.font_choice(
-            tr('Fuente propia'), lambda family: self.set_overlay_value('font', family))
+            tr('Fuente propia'), lambda family: self.set_overlay_value('font', family), self.overlay_font_patch)
         form.addRow(self.overlay_font_own, self.overlay_font)
         form.addRow(self.help_label(tr('Sin «Fuente propia» usa la fuente de la letra.')))
         self.overlay_align = QComboBox()
@@ -161,6 +163,11 @@ class OverlayMixin:
     # --- state ----------------------------------------------------------------------------
     def current_overlay(self):
         return next((o for o in self.project.overlays if o.uid == self.overlay_uid), None)
+
+    def overlay_font_patch(self, project, family):
+        """The project with the selected text in another font (preview only)."""
+        return replace(project, overlays=[replace(o, font=family) if o.uid == self.overlay_uid else o
+                                          for o in project.overlays])
 
     def texts_mode(self):
         return self.tabs.currentWidget() is getattr(self, 'overlay_tab', None)

@@ -483,6 +483,7 @@ class Preview(QWidget):
         self.time = 0
         self.video = None
         self.font_override = ''
+        self.preview_patch = None  # project -> project: a font being hovered in a list, not applied yet.
         self.renderer = Renderer()
         self.guides = True
         self.backdrop = QColor(self.BACKDROP)  # Around the canvas; black while full screen.
@@ -496,9 +497,12 @@ class Preview(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def effective_project(self):
-        if self.project is not None and self.font_override:
-            return replace(self.project, style=replace(self.project.style, font=self.font_override))
-        return self.project
+        project = self.project
+        if project is not None and self.font_override:
+            project = replace(project, style=replace(project.style, font=self.font_override))
+        if project is not None and self.preview_patch is not None:
+            project = self.preview_patch(project)
+        return project
 
     def canvas_transform(self):
         """(scale, dx, dy) that map canvas pixels to widget pixels."""

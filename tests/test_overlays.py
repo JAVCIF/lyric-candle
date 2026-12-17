@@ -229,6 +229,27 @@ class TextsTabTests(unittest.TestCase):
         w.undo()
         self.assertAlmostEqual(w.project.overlays[0].rotation, 0)
 
+    def test_font_hover_previews_without_applying(self):
+        w = self.w
+        self.open_texts()
+        w.add_overlay()
+        overlay = w.project.overlays[0]
+        w.overlay_font_own.setChecked(True)
+        chosen = overlay.font
+        w.overlay_font.fontHovered.emit('Hover Test Family')
+        self.assertEqual(w.preview.effective_project().overlays[0].font, 'Hover Test Family')
+        self.assertEqual(overlay.font, chosen)  # Only the preview changes.
+        w.overlay_font.previewEnded.emit()
+        self.assertEqual(w.preview.effective_project().overlays[0].font, chosen)
+        w.sub_index = 0
+        w.refresh_blocks()
+        w.sub_font_own.setChecked(True)
+        w.sub_font_combo.fontHovered.emit('Hover Test Family')
+        self.assertEqual(w.preview.effective_project().cues[0].subs[0].font, 'Hover Test Family')
+        self.assertNotEqual(w.project.cues[0].subs[0].font, 'Hover Test Family')
+        w.sub_font_combo.previewEnded.emit()
+        self.assertIsNone(w.preview.preview_patch)
+
     def test_timeline_moves_time_and_layer(self):
         w = self.w
         self.open_texts()

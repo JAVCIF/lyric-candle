@@ -2,6 +2,8 @@
 Sub-lines tab (backing vocals on a timeline)."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -21,7 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import tr
 from ..model import PALETTE_KEYS, TRACKS, ColorMark, ColorRange, Palette, SubLine, retime_sub, show_breaks, time_text
-from ..widgets import ColorButton, RangeTimeline, TimelineBar
+from ..widgets import ColorButton, HoverFontComboBox, RangeTimeline, TimelineBar
 
 PHRASE_BAR = '#3e5675'
 SUB_BAR = '#8fb3d9'
@@ -484,7 +486,7 @@ class BlocksMixin:
         self.sub_palette.currentIndexChanged.connect(lambda: self.set_sub_value('palette', self.sub_palette.currentData() or ''))
         form.addRow(tr('Colores'), self.sub_palette)
         self.sub_font_own, self.sub_font_combo = self.font_choice(
-            tr('Fuente propia'), lambda family: self.set_sub_value('font', family))
+            tr('Fuente propia'), lambda family: self.set_sub_value('font', family), self.sub_font_patch)
         form.addRow(self.sub_font_own, self.sub_font_combo)
         box.addLayout(form)
         box.addWidget(self.help_label(tr('La barra de arriba es la frase; cada subfrase tiene su propia barra. Arrastra sus '
@@ -504,7 +506,8 @@ class BlocksMixin:
         self.style_controls['sub_size'] = size
         form.addRow(tr('Tamaño'), size)
         self.sub_style_font_own, self.sub_style_font = self.font_choice(
-            tr('Otra fuente'), lambda family: self.set_style('sub_font', family))
+            tr('Otra fuente'), lambda family: self.set_style('sub_font', family),
+            lambda project, family: replace(project, style=replace(project.style, sub_font=family)))
         form.addRow(self.sub_style_font_own, self.sub_style_font)
         parentheses = QCheckBox(tr('Entre paréntesis'))
         parentheses.toggled.connect(lambda v: self.set_style('sub_parentheses', v))
@@ -519,10 +522,14 @@ class BlocksMixin:
         layout.addStretch()
         return scroll
 
-    def font_choice(self, caption, apply):
-        """Checkbox + font list: unticked → '' (the default font); ticked → the chosen family."""
+    def font_choice(self, caption, apply, patch=None):
+        """Checkbox + font list: unticked → '' (the default font); ticked → the chosen family.
+        patch(project, family) → project shows a hovered family in the preview before choosing it."""
         check = QCheckBox(caption)
-        combo = QFontComboBox()
+        combo = HoverFontComboBox()
+        if patch is not None:
+            combo.fontHovered.connect(lambda family: self.font_patch_preview(lambda project: patch(project, family)))
+            combo.previewEnded.connect(lambda: self.font_patch_preview(None))
         # Long family names must not widen the panel past the tab (it would scroll sideways).
         combo.setSizeAdjustPolicy(QFontComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         combo.setMinimumContentsLength(12)
@@ -530,10 +537,23 @@ class BlocksMixin:
         combo.currentFontChanged.connect(lambda font: None if self.loading or not check.isChecked() else apply(font.family()))
         return check, combo
 
+    def font_patch_preview(self, patch):
+        self.preview.preview_patch = patch
+        self.preview.update()
+
     def show_font_choice(self, check, combo, family, fallback):
         check.setChecked(bool(family))
         combo.setCurrentFont(QFont(family or fallback))
         combo.setEnabled(bool(family))
+
+    def sub_font_patch(self, project, family):
+        """The project with the selected sub-line in another font (preview only)."""
+        line = self.current_sub()
+        if line is None:
+            return project
+        cues = [replace(cue, subs=[replace(sub, font=family) if sub.uid == line.uid else sub for sub in cue.subs])
+                if line in cue.subs else cue for cue in project.cues]
+        return replace(project, cues=cues)
 
     def current_sub(self):
         cue = self.selected_cue()
