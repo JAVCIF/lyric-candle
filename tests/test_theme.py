@@ -6,6 +6,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'windows' if os.name == 'nt' else 'offs
 os.environ.setdefault('LYRIC_CANDLE_LANG', 'es')
 import unittest
 
+from PySide6.QtCore import QEvent
 from PySide6.QtGui import QFontMetrics, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -17,6 +18,15 @@ APP = QApplication.instance() or QApplication([])
 
 
 class ThemeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Changing the style re-polishes every live widget. Windows that earlier test modules
+        # closed but never deleted would make that take minutes on Windows CI: free them first.
+        for widget in APP.topLevelWidgets():
+            if isinstance(widget, MainWindow) and not widget.isVisible():
+                widget.deleteLater()
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def test_fusion_with_our_selection_colour(self):
         apply_theme(APP)
         self.assertEqual(APP.style().name().lower(), 'fusion')
