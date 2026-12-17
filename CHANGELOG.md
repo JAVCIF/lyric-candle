@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
-## Sin publicar / Unreleased
+## 1.6.0-beta — 2026-12-16
 
 **English:** *Texts tab* for signs and notes written in the video: its own list and a timeline by layers replace the line table and the waveform while it is open; each text has time, layer, position, size and rotation (dragged in the preview, with number fields to fine-tune), colour, optional outline, font (the lyrics font or its own), alignment and fades, and it is exported with the video. *Syllables on sub-lines*: marked in Syllables like a line and painted with the effect of the line they go with. Lines past the video margins turn yellow in the table until they fit. The font lists of Texts and Sub-lines preview the hovered font, as in Design.
 
