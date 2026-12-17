@@ -458,6 +458,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         issues = self.project.problems()
         self.issue_label.setText(tr('{0} ajuste(s) pendiente(s)').format(len(issues)) if issues else '')
         self.issue_label.setToolTip('\n'.join(issues[:15]))
+        self.mark_overflow_rows()
         cue = self.selected_cue()
         overflow = cue is not None and self.preview.renderer.overflow(self.project, cue)
         self.overflow_label.setText(tr('⚠ Esta frase excede los márgenes. Reduce el tamaño, edita el texto o divídelo en otra frase.') if overflow else '')

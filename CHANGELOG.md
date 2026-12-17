@@ -4,9 +4,9 @@
 
 ## Sin publicar / Unreleased
 
-**English:** *Texts tab* for signs and notes written in the video: its own list and a timeline by layers replace the line table and the waveform while it is open; each text has time, layer, position, size and rotation (dragged in the preview, with number fields to fine-tune), colour, optional outline, font (the lyrics font or its own), alignment and fades, and it is exported with the video. *Syllables on sub-lines*: marked in Syllables like a line and painted with the effect of the line they go with.
+**English:** *Texts tab* for signs and notes written in the video: its own list and a timeline by layers replace the line table and the waveform while it is open; each text has time, layer, position, size and rotation (dragged in the preview, with number fields to fine-tune), colour, optional outline, font (the lyrics font or its own), alignment and fades, and it is exported with the video. *Syllables on sub-lines*: marked in Syllables like a line and painted with the effect of the line they go with. Lines past the video margins turn yellow in the table until they fit.
 
-**Español:** *Pestaña Textos* para carteles y notas escritos en el video: mientras está abierta, su lista y una línea de tiempo por capas reemplazan la tabla de frases y la forma de onda; cada texto tiene tiempo, capa, posición, tamaño y giro (se arrastran en la vista previa, con campos numéricos para afinar), color, contorno opcional, fuente (la de la letra o una propia), alineación y fundidos, y sale en la exportación. *Sílabas en subfrases*: se marcan en Sílabas como una frase y se pintan con el efecto de la línea a la que acompañan.
+**Español:** *Pestaña Textos* para carteles y notas escritos en el video: mientras está abierta, su lista y una línea de tiempo por capas reemplazan la tabla de frases y la forma de onda; cada texto tiene tiempo, capa, posición, tamaño y giro (se arrastran en la vista previa, con campos numéricos para afinar), color, contorno opcional, fuente (la de la letra o una propia), alineación y fundidos, y sale en la exportación. *Sílabas en subfrases*: se marcan en Sílabas como una frase y se pintan con el efecto de la línea a la que acompañan. Las frases que se salen de los márgenes del video se marcan en amarillo en la tabla hasta que quepan.
 
 ## 1.5.0-beta — 2026-12-06
 

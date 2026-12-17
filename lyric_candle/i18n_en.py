@@ -624,6 +624,7 @@ EN = {
 
     # --- 1.6: Texts tab and syllables on sub-lines ------------------------------------------
     '+ Texto': '+ Text',
+    'Esta frase se sale de los márgenes del video.': 'This line goes past the video margins.',
     'Abre Sílabas con esta subfrase: se marca igual que una frase.': 'Opens Syllables on this sub-line: it is marked just like a line.',
     'Alineación': 'Alignment',
     'Capa': 'Layer',

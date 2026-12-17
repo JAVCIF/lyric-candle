@@ -4,7 +4,7 @@ from __future__ import annotations
 import copy
 
 from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
@@ -27,6 +27,9 @@ from ..model import (
     time_text,
 )
 from ..render import phrase_bases
+
+OVERFLOW_ROW = '#d9b44a'  # Phrase past the margins (table row).
+OVERFLOW_TEXT = '#161c26'
 
 
 class CueEditorMixin:
@@ -105,12 +108,39 @@ class CueEditorMixin:
                         item.setToolTip(tr('Tiempo provisional: márcalo con Ctrl+M o edítalo para confirmarlo.'))
                     self.table.setItem(i, col, item)
             self._shown_target = None  # Items were rebuilt: draw ▶ again.
+            self._overflow_rows = set()  # Fresh items: mark the overflowing rows again.
             if self.project.cues:
                 self.table.selectRow(max(0, min(old_row, len(self.project.cues)-1)))
             self.waveform.selected = self.table.currentRow()
         finally:
             self.loading = old_loading
         self.update_mark_target()
+        self.mark_overflow_rows()
+
+    def mark_overflow_rows(self):
+        """Rows whose phrase goes past the margins turn yellow until it fits again."""
+        if self.table.rowCount() != len(self.project.cues):
+            return
+        renderer = self.preview.renderer
+        rows = {i for i, cue in enumerate(self.project.cues) if renderer.overflow(self.project, cue)}
+        previous = getattr(self, '_overflow_rows', set())
+        if rows == previous:
+            return
+        blocker = QSignalBlocker(self.table)  # Colours are not edits: no itemChanged.
+        for i in rows ^ previous:
+            cue, overflow = self.project.cues[i], i in rows
+            for col in range(self.table.columnCount()):
+                item = self.table.item(i, col)
+                if item is None:
+                    continue
+                untimed = col in (1, 2) and not cue.timed
+                item.setBackground(QColor(OVERFLOW_ROW) if overflow else QBrush())
+                item.setForeground(QColor(OVERFLOW_TEXT) if overflow else QColor('#7f93ad') if untimed else QBrush())
+                item.setToolTip(tr('Esta frase se sale de los márgenes del video.') if overflow else
+                                tr('Tiempo provisional: márcalo con Ctrl+M o edítalo para confirmarlo.') if untimed else '')
+        blocker.unblock()
+        self._overflow_rows = rows
+        self.table.viewport().update()
 
     def text_editors(self):
         return (('original', self.original_edit), ('translation', self.translation_edit))

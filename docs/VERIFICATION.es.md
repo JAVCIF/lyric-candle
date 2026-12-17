@@ -2,7 +2,7 @@
 
 ## Sin publicar · Textos y sílabas en subfrases
 
-15 pruebas nuevas (suite: **302**): textos extra (también en la exportación con canal alfa, guardado y reparación de valores inválidos, fundidos, solo en su tiempo, capa alta encima, posición y giro), la pestaña cambia lista y línea de tiempo y oculta el marcado de frases, capas libres al encimarse, escribir el texto, arrastrar en la vista previa para mover, escalar y girar (un solo paso de deshacer), mover barras de tiempo y capa, Ctrl+M/Ctrl+F marcan el texto, y sílabas en subfrases (guardado, reescalado, desplazamiento por paréntesis, marcar desde Sílabas y limpiar al cambiar el texto). Se ejecutaron junto con i18n, bloques, alfa, v1.3, pantalla completa, keyframes, saltos de línea, cambio de medio, marcado y estabilidad.
+17 pruebas nuevas (suite: **304**): textos extra (también en la exportación con canal alfa, guardado y reparación de valores inválidos, fundidos, solo en su tiempo, capa alta encima, posición y giro), la pestaña cambia lista y línea de tiempo y oculta el marcado de frases, capas libres al encimarse, escribir el texto, arrastrar en la vista previa para mover, escalar y girar (un solo paso de deshacer), mover barras de tiempo y capa, Ctrl+M/Ctrl+F marcan el texto, y sílabas en subfrases (guardado, reescalado, desplazamiento por paréntesis, marcar desde Sílabas y limpiar al cambiar el texto), y las frases fuera de margen en amarillo hasta corregirlas (por texto o por diseño). Se ejecutaron junto con i18n, bloques, alfa, v1.3, pantalla completa, keyframes, saltos de línea, cambio de medio, marcado y estabilidad.
 
 ## 1.5.0-beta
 
