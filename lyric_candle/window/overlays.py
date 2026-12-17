@@ -201,7 +201,7 @@ class OverlayMixin:
         if only_outside and overlay.start <= self.position < overlay.end:
             return
         # Past the fade-in, so the text is fully visible to place it.
-        self.seek(min(overlay.end - .01, overlay.start + min(overlay.fade_in, overlay.duration / 2)))
+        self.seek(min(overlay.end - .01, overlay.start + min(overlay.fade_in + .02, overlay.duration / 2)))
 
     def overlay_row_selected(self):
         if self.loading:
@@ -228,6 +228,8 @@ class OverlayMixin:
         self.overlay_uid = overlay.uid
         self.changed(panels=True)
         self.preview.overlay_uid = overlay.uid
+        # At its very start the fade-in has not begun (opacity 0): step past it so it shows.
+        self.seek_overlay(overlay.uid)
         self.overlay_text.setFocus()
         self.overlay_text.selectAll()
 

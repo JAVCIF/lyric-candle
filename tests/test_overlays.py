@@ -180,6 +180,16 @@ class TextsTabTests(unittest.TestCase):
         w.undo()
         self.assertEqual(len(w.project.overlays), 3)
 
+    def test_a_new_text_shows_at_once(self):
+        w = self.w
+        self.open_texts()
+        for t in (1.0, 5.0):  # Every new text, not only the first.
+            w.seek(t)
+            w.add_overlay()
+            overlay = w.project.overlays[-1]
+            self.assertEqual(overlay.start, t)
+            self.assertEqual(overlay_alpha(overlay, w.position), 1)
+
     def test_typing_edits_the_text(self):
         w = self.w
         self.open_texts()

@@ -4,7 +4,7 @@
 
 ## Unreleased · Texts and syllables on sub-lines
 
-18 new tests (suite: **305**): extra texts (also in the alpha-channel export, saving and repair of invalid values, fades, only in their time, higher layer on top, position and rotation), the tab swaps the list and timeline and hides line marking, free layers when they overlap, typing the text, dragging in the preview to move, resize and rotate (one undo step), moving bars in time and layer, Ctrl+M/Ctrl+F time the text, and syllables on sub-lines (saving, rescaling, the parenthesis shift, marking from Syllables and clearing on a text change), lines past the margins in yellow until fixed (by text or by design), and the font hover preview in Texts and Sub-lines without applying it. They ran together with i18n, blocks, alpha, v1.3, fullscreen, keyframes, line breaks, media switching, marking and stability.
+19 new tests (suite: **306**): extra texts (also in the alpha-channel export; a new one shows at once, saving and repair of invalid values, fades, only in their time, higher layer on top, position and rotation), the tab swaps the list and timeline and hides line marking, free layers when they overlap, typing the text, dragging in the preview to move, resize and rotate (one undo step), moving bars in time and layer, Ctrl+M/Ctrl+F time the text, and syllables on sub-lines (saving, rescaling, the parenthesis shift, marking from Syllables and clearing on a text change), lines past the margins in yellow until fixed (by text or by design), and the font hover preview in Texts and Sub-lines without applying it. They ran together with i18n, blocks, alpha, v1.3, fullscreen, keyframes, line breaks, media switching, marking and stability.
 
 ## 1.5.0-beta
 
