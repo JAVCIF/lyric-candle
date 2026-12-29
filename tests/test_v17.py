@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from PySide6.QtCore import QEvent, QPointF
+from PySide6.QtCore import QEvent, QPointF, QRect
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
@@ -204,6 +204,30 @@ class FullscreenPanelTests(Window):
         self.assertTrue(w.tab_open(w.span_tab))
         w.expand_span_editor()  # In full screen it just shows the panel.
         self.assertEqual(len(w.floating_panels), 1)
+
+    def test_other_monitor_leaves_the_editor_free(self):
+        w = self.w
+        other = mock.Mock()
+        other.geometry.return_value = QRect(w.screen().geometry().right() + 1, 0, 1280, 720)
+        before = w.settings.value('fullscreen_monitor', 'same')
+        w.set_fullscreen_monitor('other')
+        try:
+            with mock.patch.object(w, 'fullscreen_screens', return_value=[w.screen(), other]):
+                w.enter_fullscreen_preview()
+                self.assertIs(w._fs_screen, other)
+                self.assertIs(w.wave_stack.window(), w)  # The waveform stays where you edit.
+                self.assertTrue(w.space_shortcut.isEnabled())
+                w.move_fullscreen_to(w.screen())  # Right-click menu: back to the editor's monitor.
+                self.assertIs(w.wave_stack.window(), w.fullscreen_view)
+                self.assertFalse(w.space_shortcut.isEnabled())
+                w.exit_fullscreen_preview()
+            self.assertIs(w.wave_stack.window(), w)
+            w.set_fullscreen_monitor('same')
+            with mock.patch.object(w, 'fullscreen_screens', return_value=[w.screen(), other]):
+                w.enter_fullscreen_preview()
+                self.assertIs(w._fs_screen, w.screen())  # The default: the editor's monitor.
+        finally:
+            w.set_fullscreen_monitor(before)
 
     def test_bottom_bar_shows_near_the_edge(self):
         w = self.w

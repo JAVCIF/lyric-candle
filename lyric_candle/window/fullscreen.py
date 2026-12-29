@@ -6,7 +6,7 @@ video. Both borrow the editor's own widgets, so everything keeps working as in t
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QTimer
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout
 
 from ..i18n import tr
@@ -128,12 +128,58 @@ class FullscreenMixin:
         self.fs_pin.toggled.connect(lambda on: self.show_fullscreen_bar() if on else self.bar_timer.start())
         row.addWidget(self.fs_pin)
         layout.addLayout(row)
-        # The editor's waveform / layer timeline, borrowed while in full screen.
-        holder = self.wave_stack.parentWidget().layout()
-        self._wave_slot = (holder, holder.indexOf(self.wave_stack))
-        layout.addWidget(self.wave_stack)
+        self._bar_layout = layout
+        self._wave_slot = None
         bar.installEventFilter(self._bar_hover)
         return bar
+
+    def borrow_waveform(self, borrow):
+        """The editor's waveform / layer timeline goes to the bottom bar, unless the editor is
+        on another monitor (then it stays there, where you edit)."""
+        if borrow and self._wave_slot is None:
+            holder = self.wave_stack.parentWidget().layout()
+            self._wave_slot = (holder, holder.indexOf(self.wave_stack))
+            self._bar_layout.addWidget(self.wave_stack)
+        elif not borrow and self._wave_slot is not None:
+            holder, index = self._wave_slot
+            holder.insertWidget(max(0, index), self.wave_stack)
+            self._wave_slot = None
+            self.wave_stack.show()
+        if self.fullscreen_view is not None:
+            self.place_fullscreen_bar()
+
+    # --- monitors -------------------------------------------------------------------------
+    def fullscreen_screens(self):
+        return QGuiApplication.screens()
+
+    def fullscreen_target(self):
+        """Monitor for the full-screen preview: the editor's, or another one if the option
+        says so and there is one."""
+        here = self.screen()
+        if self.settings.value('fullscreen_monitor', 'same') == 'other':
+            other = next((s for s in self.fullscreen_screens() if s is not here), None)
+            if other is not None:
+                return other
+        return here
+
+    def set_fullscreen_monitor(self, choice):
+        self.settings.setValue('fullscreen_monitor', choice)
+
+    def move_fullscreen_to(self, screen):
+        view = self.fullscreen_view
+        if view is None or screen is None:
+            return
+        self._fs_screen = screen
+        apart = screen is not self.screen()
+        self.space_shortcut.setEnabled(apart)  # The editor stays usable on its own monitor.
+        self.borrow_waveform(not apart)
+        view.showNormal()
+        view.setGeometry(screen.geometry())
+        view.showFullScreen()
+        for panel in self.floating_panels:
+            panel.keep_inside()
+        view.activateWindow()
+        self.preview.setFocus()
 
     def place_fullscreen_bar(self):
         view, bar = self.fullscreen_view, self.fs_bar
@@ -196,6 +242,11 @@ class FullscreenMixin:
         self.preview.installEventFilter(self._bar_watch)
         self.fs_bar = self.make_fullscreen_bar(view)
         self.fs_bar.hide()
+        target = self.fullscreen_target()
+        self._fs_screen = target
+        self.borrow_waveform(target is self.screen())
+        if target is not self.screen():
+            self.space_shortcut.setEnabled(True)
         self.bar_timer = QTimer(view)
         self.bar_timer.setSingleShot(True)
         self.bar_timer.setInterval(BAR_HIDE_MS)
@@ -211,9 +262,8 @@ class FullscreenMixin:
         view.menuRequested.connect(self.fullscreen_menu)
         view.resized.connect(self.place_fullscreen_bar)
         self.set_texts_mode(self.texts_mode())
-        screen = self.screen()
-        if screen is not None:
-            view.setGeometry(screen.geometry())
+        if target is not None:
+            view.setGeometry(target.geometry())
         view.showFullScreen()
         view.activateWindow()
         self.preview.setFocus()
@@ -236,6 +286,15 @@ class FullscreenMixin:
             action.setChecked(floating is not None)
             action.triggered.connect(lambda checked=False, w=widget, p=floating:
                                      self.close_floating_panel(p) if p is not None else self.float_tab(w))
+        screens = self.fullscreen_screens()
+        if len(screens) > 1:
+            menu.addSection(tr('Monitor'))
+            for number, screen in enumerate(screens, 1):
+                label = tr('Monitor {0}').format(number) + (tr(' (el del editor)') if screen is self.screen() else '')
+                action = menu.addAction(label)
+                action.setCheckable(True)
+                action.setChecked(screen is self._fs_screen)
+                action.triggered.connect(lambda checked=False, s=screen: self.move_fullscreen_to(s))
         menu.addSeparator()
         pin = menu.addAction(tr('Fijar la barra de tiempo'))
         pin.setCheckable(True)
@@ -253,8 +312,7 @@ class FullscreenMixin:
         self.fullscreen_view = None  # First: closing the view asks for this again.
         self.fs_clock.stop()
         self.bar_timer.stop()
-        holder, index = self._wave_slot
-        holder.insertWidget(max(0, index), self.wave_stack)
+        self.borrow_waveform(False)
         self.preview.removeEventFilter(self._bar_watch)
         self.space_shortcut.setEnabled(True)  # tick() disables it again while a text field has focus.
         self.preview_layout.insertWidget(max(0, self._preview_slot), self.preview, 5)

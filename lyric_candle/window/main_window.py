@@ -425,6 +425,16 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
             action.triggered.connect(lambda checked=False, c=code: self.choose_language(c))
             self.language_group.addAction(action)
             language_menu.addAction(action)
+        monitor_menu = options_menu.addMenu(tr('Pantalla completa'))
+        self.monitor_group = QActionGroup(self)
+        current = self.settings.value('fullscreen_monitor', 'same')
+        for code, caption in (('same', tr('En el monitor del editor')),
+                              ('other', tr('En otro monitor (si hay más de uno); el editor queda libre'))):
+            action = QAction(caption, self, checkable=True)
+            action.setChecked(code == current)
+            action.triggered.connect(lambda checked=False, c=code: self.set_fullscreen_monitor(c))
+            self.monitor_group.addAction(action)
+            monitor_menu.addAction(action)
         action = QAction(tr('Abrir carpeta de datos (ajustes, autoguardado, registro)'), self)
         action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(data_dir()))))
         options_menu.addAction(action)
