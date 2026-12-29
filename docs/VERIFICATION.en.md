@@ -2,6 +2,10 @@
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
 
+## Unreleased · 1.7: full screen with panels, text tracking and opening without waits
+
+14 new tests (suite: **320**): tracking points (straight line between points, editing or adding the point of the moment, saving and repair, the renderer follows them), in the window (turning it on, fields at another moment, jumping between points, removing and undo, dragging at another moment adds a point with one undo step, duplicates do not share points), full screen (tabs float and return in order, Esc closes the last panel then leaves, shortcuts work, the waveform moves to the bar and back, the bar shows near the edge), opening a project does not wait on a slow ffprobe and fixes the canvas when the result arrives, ffmpeg never reads the console, and the watchdog leaves a report when the window freezes. They ran together with i18n, texts, full screen, separate audio, base video, media switching, blocks, stability, keyframes and v1.3. Still to check on Windows: the first opening of a project no longer freezes (if it does, the report will say where).
+
 ## 1.6.0-beta
 
 19 new tests (suite: **306**): extra texts (also in the alpha-channel export; a new one shows at once, saving and repair of invalid values, fades, only in their time, higher layer on top, position and rotation), the tab swaps the list and timeline and hides line marking, free layers when they overlap, typing the text, dragging in the preview to move, resize and rotate (one undo step), moving bars in time and layer, Ctrl+M/Ctrl+F time the text, and syllables on sub-lines (saving, rescaling, the parenthesis shift, marking from Syllables and clearing on a text change), lines past the margins in yellow until fixed (by text or by design), and the font hover preview in Texts and Sub-lines without applying it. They ran together with i18n, blocks, alpha, v1.3, fullscreen, keyframes, line breaks, media switching, marking and stability.

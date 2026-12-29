@@ -14,6 +14,7 @@ from ..i18n import tr
 from ..lyrics_import import append_cues
 from ..media import ROOT, media_length, stream_info
 from ..model import Project, ProjectIssues, compare_lengths, load, save, time_text
+from ..watchdog import breadcrumb
 from .common import image_filter, is_video_file, media_filter, video_filter
 
 log = logging.getLogger(__name__)
@@ -179,13 +180,14 @@ class ProjectMixin:
         self.dirty = False
         self.reset_marking()
         self.adopt_duration = False
-        if self.project.style.match_media:
-            before = (project.style.width, project.style.height, project.style.fps)
-            if self.adopt_base_video():
-                self.dirty = before != (project.style.width, project.style.height, project.style.fps)
+        # The saved canvas is used at once; ffprobe checks the video in the background and
+        # updates it only if the file changed (opening never waits on ffprobe).
+        self.adopt_pending = self.project.style.match_media
+        breadcrumb('abrir proyecto: ' + Path(path).name)
         self.reset_text_editors(restore=True)
         self.refresh_all()
         self.set_media_source(force=True, position=project.playhead)
+        breadcrumb('proyecto abierto')
         self.remove_recovery()
 
     def open_project(self):

@@ -108,6 +108,9 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self._history_group = None
         self._history_time = 0.0
         self._media_info = (None, None)  # ((path, mtime), stream_info) of the loaded media.
+        self.probe_job = None  # ffprobe running in the background for the loaded media.
+        self.probe_jobs = []  # Earlier ones still finishing.
+        self.adopt_pending = False  # Opening a project: apply «Same as the base video» when probed.
         self.mark_index = 0
         self._shown_target = None
         self._sequence_done = False  # The last phrase was started and closed: no target until a row is picked.
@@ -349,6 +352,8 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.tabs.addTab(self.sub_tab, tr('Subfrases'))
         self.tabs.addTab(self.make_overlay_panel(), tr('Textos'))
         self.tabs.addTab(self.make_effect_panel(), tr('Efectos'))
+        self.cue_tab, self.span_tab, self.style_tab = (self.tabs.widget(i) for i in range(3))
+        self.tab_pages = [(self.tabs.widget(i), self.tabs.tabText(i)) for i in range(self.tabs.count())]
         self.tabs.currentChanged.connect(lambda: self.set_texts_mode(self.texts_mode()))
         self.splitter.addWidget(self.tabs)
         self.splitter.setSizes([1070, 390])
@@ -385,6 +390,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
         file_menu = self.menuBar().addMenu(tr('Proyecto'))
+        self.shortcut_actions = []  # Also added to the full-screen window, so their keys work there.
         for label, fn, shortcut in [(tr('Nuevo'), self.new_project, 'Ctrl+N'), (tr('Abrir'), self.open_project, 'Ctrl+O'),
                                      (tr('Guardar'), self.save_project, 'Ctrl+S'), (tr('Guardar como…'), self.save_as, 'Ctrl+Shift+S'),
                                      (tr('Importar letra'), self.import_lyrics, 'Ctrl+I'), (tr('Audio / video'), self.choose_media, ''),
@@ -394,6 +400,8 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
                 action.setShortcut(shortcut)
             action.triggered.connect(fn)
             file_menu.addAction(action)
+            if shortcut:
+                self.shortcut_actions.append(action)
             if label != tr('Guardar como…'):
                 toolbar.addAction(action)
         edit_menu = self.menuBar().addMenu(tr('Edición'))
@@ -405,6 +413,7 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
                 action.setAutoRepeat(False)  # Holding the key must not mark several phrases.
             action.triggered.connect(fn)
             edit_menu.addAction(action)
+            self.shortcut_actions.append(action)
         options_menu = self.menuBar().addMenu(tr('Opciones'))
         language_menu = options_menu.addMenu(tr('Idioma'))
         self.language_group = QActionGroup(self)
@@ -601,6 +610,10 @@ class MainWindow(TransportMixin, MarkingMixin, CueEditorMixin, SyllableMixin, Ke
         self.cancel_still_frames()
         for job in tuple(self.still_jobs):
             if job.isRunning() and not job.wait(4000):
+                event.ignore()
+                return
+        for job in (self.probe_job, *self.probe_jobs):
+            if job is not None and job.isRunning() and not job.wait(31000):  # ffprobe times out at 30 s.
                 event.ignore()
                 return
         self.still_timer.stop()

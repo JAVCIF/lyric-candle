@@ -52,7 +52,7 @@ def probe(path):
     if not tool:
         return None
     result = subprocess.run([tool, '-v', 'error', '-show_format', '-show_streams', '-of', 'json', path],
-                            capture_output=True, timeout=30, check=False, **options())  # returncode checked below
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False, **options())  # returncode checked below
     if result.returncode:
         raise ValueError(result.stderr.decode('utf-8', 'replace')[-1500:])
     return json.loads(result.stdout)
@@ -68,6 +68,23 @@ def stream_info(path):
                   and not st.get('disposition', {}).get('attached_pic')), None)
     audio = next((st for st in streams if st.get('codec_type') == 'audio'), None)
     return {'video': video, 'audio': audio, 'format': data.get('format', {}), 'ext': Path(path).suffix.lower()}
+
+
+class ProbeWorker(QThread):
+    """ffprobe in the background: reading a video must never freeze the window (the first
+    run of ffprobe after starting Windows can take many seconds)."""
+    probed = Signal(object, object, str)  # key, stream_info or None, error
+
+    def __init__(self, key, path, parent=None):
+        super().__init__(parent)
+        self.key, self.path = key, path
+
+    def run(self):
+        try:
+            info, error = stream_info(self.path), ''
+        except Exception as exc:  # noqa: BLE001 - whatever happens, the window must hear back.
+            info, error = None, str(exc)
+        self.probed.emit(self.key, info, error)
 
 
 def media_length(path):
@@ -151,7 +168,8 @@ SQUARE_PIXELS = ("scale=w='max(2,round(iw*max(1,sar)/2)*2)':"
 
 @lru_cache(maxsize=4)
 def available_encoders(tool):
-    result = subprocess.run([tool, '-hide_banner', '-encoders'], capture_output=True, timeout=30,
+    result = subprocess.run([tool, '-hide_banner', '-nostdin', '-encoders'], stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=30,
                             check=False, **options())  # An empty listing simply offers fewer encoders.
     names, listing = set(), False
     for line in result.stdout.decode('utf-8', 'replace').splitlines():
@@ -253,8 +271,9 @@ class WaveWorker(QThread):
             tool = executable('ffmpeg')
             if not tool:
                 raise RuntimeError(tr('Forma de onda: instala FFmpeg o coloca ffmpeg.exe en tools/.'))
-            self.process = subprocess.Popen([tool, '-v', 'error', '-i', self.path, '-vn', '-ac', '1',
-                                             '-ar', '1000', '-f', 'f32le', 'pipe:1'],
+            # -nostdin / DEVNULL: a windowed app has no console for ffmpeg to poll for keys.
+            self.process = subprocess.Popen([tool, '-nostdin', '-v', 'error', '-i', self.path, '-vn', '-ac', '1',
+                                             '-ar', '1000', '-f', 'f32le', 'pipe:1'], stdin=subprocess.DEVNULL,
                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options())
             if self.isInterruptionRequested():
                 self.process.kill()
@@ -366,8 +385,8 @@ class ExportWorker(QThread):
                     length = media_length(project.video)
                     if length:
                         project.video_length = length
-                decoder = subprocess.Popen([ffmpeg, '-v', 'error', '-i', picture, '-an', '-vf', vf,
-                                            '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'],
+                decoder = subprocess.Popen([ffmpeg, '-nostdin', '-v', 'error', '-i', picture, '-an', '-vf', vf,
+                                            '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], stdin=subprocess.DEVNULL,
                                            stdout=subprocess.PIPE, stderr=decoderlog, **options())
                 self.processes.append(decoder)
             settings = None
@@ -498,7 +517,8 @@ class StillFrameWorker(QThread):
         cmd = [tool, '-nostdin', '-v', 'error', *seek_args, '-i', self.path,
                '-map', '0:v:0', '-frames:v', '1', '-an', '-vf', SQUARE_PIXELS, '-threads', '1',
                '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1']
-        self.process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options())
+        self.process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        **options())
         if self.isInterruptionRequested():
             self.process.kill()
         output, errors = self.process.communicate(timeout=30)

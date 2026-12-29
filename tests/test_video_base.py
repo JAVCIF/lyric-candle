@@ -170,6 +170,9 @@ class BaseVideoExportTests(unittest.TestCase):
         w = self.w
         w.project = Project(duration=2, media=str(self.source), cues=[Cue(end=1.5, original='Luz')])
         w.refresh_all(); w.set_media_source(force=True, position=0)
+        deadline = time.monotonic() + 10  # 1.7: ffprobe reads the video in the background.
+        while w.probing() and time.monotonic() < deadline:
+            QTest.qWait(20)
         self.assertIn('AVI · 640×360 · 23.976 fps · mpeg4 (XVID)', w.source_label.text())
         w.match_media.setChecked(True)
         s = w.project.style

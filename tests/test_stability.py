@@ -303,8 +303,9 @@ class VideoGeometryTests(unittest.TestCase):
                     lookup = (lambda name: None if name == 'ffmpeg' else real_executable(name)) if fallback else real_executable
                     with patch.object(editor, 'executable', side_effect=lookup):
                         w.load_project_path(saved)
+                        # 1.7: the canvas is checked against the video in the background.
                         wait_for(lambda: w.preview.video is not None and not w._warming_video
-                                 and w._pending_player_seek is None)
+                                 and w._pending_player_seek is None and not w.probing())
                     image = w.preview.video
                     expected = canvas_size(stream_info(path)['video'])
                     self.assertEqual((w.project.style.width, w.project.style.height), expected)

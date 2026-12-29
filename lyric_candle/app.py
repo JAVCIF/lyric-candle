@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .i18n import language, resolve, set_language, tr
 from .paths import app_settings, data_dir
+from .watchdog import HangWatchdog, latest_report
 from .widgets import app_icon
 from .window.common import DARK, apply_theme, fps_text, image_filter, media_filter, version_label
 from .window.main_window import MainWindow
@@ -44,11 +45,23 @@ def main(smoke_test=False):
             return
         QMessageBox.critical(None, tr('Lyric Candle · error'), tr('{0}\n\nSe guardó el detalle en:\n{1}').format(value, log_dir / "app.log"))
     sys.excepthook = handle_error
+    settings = app_settings()
+    diagnostics = log_dir / 'diagnostico'
+    seen = float(settings.value('freeze_report_seen', 0) or 0)
+    watchdog = HangWatchdog(diagnostics, version_label(), parent=app) if not smoke_test else None
     window = MainWindow(recover=not smoke_test)
     window.show()
+    report = latest_report(diagnostics, seen) if diagnostics.is_dir() else None
+    if report is not None:  # The last session froze: say where the report is, once.
+        settings.setValue('freeze_report_seen', report.stat().st_mtime)
+        QMessageBox.information(window, tr('La app se congeló la última vez'),
+                                tr('Se guardó un diagnóstico de lo que estaba haciendo en:\n{0}\n\n'
+                                   'Compártelo para encontrar la causa.').format(report))
     if smoke_test:
         QTimer.singleShot(1000, window.close)
     code = app.exec()
+    if watchdog is not None:
+        watchdog.stop()
     if window.restart_requested:
         # Same program and arguments: LyricCandle.exe when packaged, python main.py from source.
         arguments = sys.argv[1:] if getattr(sys, 'frozen', False) else sys.argv

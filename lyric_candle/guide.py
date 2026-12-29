@@ -97,7 +97,7 @@ transparente y sin audio, aunque el proyecto use un video de fondo, para superpo
 <tr><td><kbd>Espacio</kbd></td><td>Reproducir / pausar (fuera de los campos de texto)</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd> en una celda de texto</td><td>Salto de línea (↵): esa línea sale en dos renglones</td></tr>
 <tr><td><kbd>Supr</kbd> en la tabla</td><td>Borrar la frase seleccionada (<kbd>Ctrl</kbd>+<kbd>Z</kbd> la recupera)</td></tr>
-<tr><td><kbd>F11</kbd> o doble clic en la vista previa</td><td>Vista previa en pantalla completa (<kbd>Espacio</kbd> reproduce o pausa; <kbd>Esc</kbd> vuelve)</td></tr>
+<tr><td><kbd>F11</kbd> o doble clic en la vista previa</td><td>Vista previa en pantalla completa (<kbd>Espacio</kbd> reproduce o pausa; <kbd>Esc</kbd> cierra el último panel y luego vuelve). Abajo aparece una barra con la forma de onda; clic derecho hace flotar cualquier pestaña sobre el video</td></tr>
 <tr><td><kbd>Ctrl+M</kbd> · <kbd>Ctrl+F</kbd></td><td>Marcar inicio y avanzar · marcar final</td></tr>
 <tr><td><kbd>Ctrl+Z</kbd> · <kbd>Ctrl+Y</kbd></td><td>Deshacer · rehacer</td></tr>
 <tr><td><kbd>Ctrl+N</kbd> · <kbd>Ctrl+O</kbd> · <kbd>Ctrl+S</kbd> · <kbd>Ctrl+Shift+S</kbd></td><td>Nuevo · abrir · guardar · guardar como</td></tr>
@@ -203,7 +203,7 @@ transparent background and without audio, even if the project uses a video backg
 <tr><td><kbd>Space</kbd></td><td>Play / pause (outside text fields)</td></tr>
 <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd> in a text cell</td><td>Line break (↵): that line shows as two rows</td></tr>
 <tr><td><kbd>Delete</kbd> in the table</td><td>Delete the selected phrase (<kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back)</td></tr>
-<tr><td><kbd>F11</kbd> or double-click the preview</td><td>Full-screen preview (<kbd>Space</kbd> plays or pauses; <kbd>Esc</kbd> returns)</td></tr>
+<tr><td><kbd>F11</kbd> or double-click the preview</td><td>Full-screen preview (<kbd>Space</kbd> plays or pauses; <kbd>Esc</kbd> closes the last panel, then returns). A bar with the waveform appears at the bottom; right click floats any tab over the video</td></tr>
 <tr><td><kbd>Ctrl+M</kbd> · <kbd>Ctrl+F</kbd></td><td>Mark start and advance · mark end</td></tr>
 <tr><td><kbd>Ctrl+Z</kbd> · <kbd>Ctrl+Y</kbd></td><td>Undo · redo</td></tr>
 <tr><td><kbd>Ctrl+N</kbd> · <kbd>Ctrl+O</kbd> · <kbd>Ctrl+S</kbd> · <kbd>Ctrl+Shift+S</kbd></td><td>New · open · save · save as</td></tr>

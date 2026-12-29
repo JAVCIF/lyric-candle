@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -16,6 +16,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QPolygonF,
     QTransform,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -25,6 +26,8 @@ from PySide6.QtWidgets import (
     QCompleter,
     QDoubleSpinBox,
     QFontComboBox,
+    QFrame,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListView,
@@ -40,7 +43,7 @@ from PySide6.QtWidgets import (
 )
 
 from .i18n import tr
-from .model import BREAK_MARK, MIN_TEXT_AREA, text_area, time_text
+from .model import BREAK_MARK, MIN_TEXT_AREA, overlay_state, set_overlay_state, text_area, time_text
 from .render import Renderer, overlay_alpha
 
 LOGO_PATH = Path(__file__).resolve().parent / 'assets' / 'logo.svg'
@@ -551,7 +554,7 @@ class Preview(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
             p.drawLine(QPointF((x0 + x1) / 2, y0), QPointF((x0 + x1) / 2, y1))
-        if self.overlay_mode and not isinstance(self.window(), FullscreenView):
+        if self.overlay_mode:  # In full screen only while the Texts panel floats there.
             self.draw_overlay_frames(p, project, scale)
         if self.area_tool and self._drag_rect is not None:
             r = self._drag_rect
@@ -590,11 +593,16 @@ class Preview(QWidget):
 
     def overlay_transform(self, overlay):
         s = self.project.style
-        return QTransform().translate(overlay.x * s.width, overlay.y * s.height).rotate(overlay.rotation)
+        x, y, _size, rotation = overlay_state(overlay, self.time)
+        return QTransform().translate(x * s.width, y * s.height).rotate(rotation)
+
+    def overlay_box(self, project, overlay):
+        """Box of a text around its centre, at its size at the preview time."""
+        return self.renderer.overlay_geometry(project, overlay, overlay_state(overlay, self.time)[2])[1]
 
     def overlay_handles(self, overlay):
         """Canvas points of the scale (bottom-right corner) and rotation (above the top) handles."""
-        _, box = self.renderer.overlay_geometry(self.effective_project(), overlay)
+        box = self.overlay_box(self.effective_project(), overlay)
         scale = self.canvas_transform()[0]
         t = self.overlay_transform(overlay)
         return t.map(box.bottomRight()), t.map(QPointF(0, box.top() - 26 / scale))
@@ -607,7 +615,7 @@ class Preview(QWidget):
         for overlay in candidates:
             if overlay.uid != self.overlay_uid and not overlay_alpha(overlay, self.time):
                 continue
-            _, box = self.renderer.overlay_geometry(project, overlay)
+            box = self.overlay_box(project, overlay)
             local, ok = self.overlay_transform(overlay).inverted()
             if ok and box.adjusted(-pad, -pad, pad, pad).contains(local.map(point)):
                 return overlay
@@ -632,7 +640,7 @@ class Preview(QWidget):
             selected = overlay.uid == self.overlay_uid
             if not selected and not overlay_alpha(overlay, self.time):
                 continue
-            _, box = self.renderer.overlay_geometry(project, overlay)
+            box = self.overlay_box(project, overlay)
             p.save()
             p.setTransform(self.overlay_transform(overlay), True)
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -659,8 +667,9 @@ class Preview(QWidget):
             self.overlay_uid = overlay.uid
             self.overlayPicked.emit(overlay.uid)
         s = self.project.style
-        center = QPointF(overlay.x * s.width, overlay.y * s.height)
-        self._overlay_drag = (overlay.uid, mode, point, center, overlay.x, overlay.y, overlay.size,
+        x, y, size, _rotation = overlay_state(overlay, self.time)
+        center = QPointF(x * s.width, y * s.height)
+        self._overlay_drag = (overlay.uid, mode, point, center, x, y, size,
                               max(1.0, math.dist((point.x(), point.y()), (center.x(), center.y()))))
         self.overlayEditStarted.emit(overlay.uid)
         self.update()
@@ -673,12 +682,13 @@ class Preview(QWidget):
             return
         s = self.project.style
         point = self.to_canvas(event.position(), clamp=False)
+        # With tracking points the drag changes (or adds) the point at the preview time.
         if mode == 'move':
-            overlay.x = round(min(1.5, max(-.5, x + (point.x() - grab.x()) / s.width)), 4)
-            overlay.y = round(min(1.5, max(-.5, y + (point.y() - grab.y()) / s.height)), 4)
+            set_overlay_state(overlay, self.time, x=round(min(1.5, max(-.5, x + (point.x() - grab.x()) / s.width)), 4),
+                              y=round(min(1.5, max(-.5, y + (point.y() - grab.y()) / s.height)), 4))
         elif mode == 'scale':
             now = math.dist((point.x(), point.y()), (center.x(), center.y()))
-            overlay.size = int(min(600, max(6, round(size * now / distance))))
+            set_overlay_state(overlay, self.time, size=int(min(600, max(6, round(size * now / distance)))))
         else:
             angle = math.degrees(math.atan2(point.y() - center.y(), point.x() - center.x())) + 90
             angle = (angle + 180) % 360 - 180
@@ -687,7 +697,7 @@ class Preview(QWidget):
                 angle = round(angle / step) * step
             elif abs(angle) < 3:
                 angle = 0.0  # Straight is easy to hit.
-            overlay.rotation = round(angle, 1)
+            set_overlay_state(overlay, self.time, rotation=round(angle, 1))
         self.overlayEdited.emit(uid)
         self.update()
 
@@ -779,11 +789,19 @@ class FullscreenView(QWidget):
     double click return. Keys reach it from the preview, which does not use them."""
     togglePlay = Signal()
     exitRequested = Signal()
+    escapePressed = Signal()  # Closes the last floating panel first, then leaves.
+    menuRequested = Signal(QPoint)  # Right click: the panel menu (global position).
+    resized = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent, Qt.WindowType.Window)
         self.setWindowTitle('Lyric Candle')
-        self.setStyleSheet('background:#000;')
+        # Black through the palette, not a style sheet: a sheet would also paint the floating
+        # panels and the bar that live inside this window.
+        palette = self.palette()
+        palette.setColor(self.backgroundRole(), QColor('#000000'))
+        self.setPalette(palette)
+        self.setAutoFillBackground(True)
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(0, 0, 0, 0)
         self.hint = QLabel(self)
@@ -808,7 +826,10 @@ class FullscreenView(QWidget):
             if not event.isAutoRepeat():
                 self.togglePlay.emit()
             event.accept()
-        elif key in (Qt.Key.Key_Escape, Qt.Key.Key_F11):
+        elif key == Qt.Key.Key_Escape:
+            self.escapePressed.emit()
+            event.accept()
+        elif key == Qt.Key.Key_F11:
             self.exitRequested.emit()
             event.accept()
         else:
@@ -818,14 +839,124 @@ class FullscreenView(QWidget):
         self.exitRequested.emit()
         event.accept()
 
+    def contextMenuEvent(self, event):
+        self.menuRequested.emit(event.globalPos())
+        event.accept()
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.hint.isVisible():
             self.hint.move((self.width() - self.hint.width()) // 2, 24)
+        self.resized.emit()
 
     def closeEvent(self, event):  # Alt+F4 and the like: give the preview back first.
         self.exitRequested.emit()
         super().closeEvent(event)
+
+
+class FloatingPanel(QFrame):
+    """A tab of the editor floating over the full-screen preview: drag it by its title, resize
+    it from the corner, fold it to its title with «–». It borrows the tab's own widget."""
+    closed = Signal(object)
+
+    def __init__(self, title, content, parent):
+        super().__init__(parent)
+        self.setObjectName('floatingPanel')
+        self.setStyleSheet('#floatingPanel{background:#0e1623; border:1px solid #3a5478; border-radius:8px;}'
+                           '#floatingTitle{background:#182640; border-top-left-radius:8px; border-top-right-radius:8px;}')
+        self.content = content
+        self._drag = None
+        self._open_height = 0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        self.title_bar = QWidget()
+        self.title_bar.setObjectName('floatingTitle')
+        self.title_bar.setCursor(Qt.CursorShape.SizeAllCursor)
+        bar = QHBoxLayout(self.title_bar)
+        bar.setContentsMargins(10, 4, 4, 4)
+        self.title = QLabel(title)
+        self.title.setStyleSheet('color:#ffe49c; font-weight:600; background:transparent;')
+        bar.addWidget(self.title, 1)
+        self.fold_button = QToolButton()
+        self.fold_button.setText('–')
+        self.fold_button.setToolTip(tr('Plegar / desplegar'))
+        self.fold_button.clicked.connect(self.toggle_fold)
+        bar.addWidget(self.fold_button)
+        close = QToolButton()
+        close.setText('×')
+        close.setToolTip(tr('Cerrar (vuelve a su pestaña)'))
+        close.clicked.connect(lambda: self.closed.emit(self))
+        bar.addWidget(close)
+        layout.addWidget(self.title_bar)
+        layout.addWidget(content, 1)
+        self.grip = QLabel('◢', self)
+        self.grip.setStyleSheet('color:#5a7aa5; background:transparent;')
+        self.grip.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self.grip.resize(14, 14)
+        self.title_bar.installEventFilter(self)
+        self.grip.installEventFilter(self)
+        content.show()
+
+    def folded(self):
+        return not self.content.isVisible()
+
+    def toggle_fold(self):
+        if self.folded():
+            self.content.show()
+            self.resize(self.width(), max(self._open_height, 160))
+            self.fold_button.setText('–')
+        else:
+            self._open_height = self.height()
+            self.content.hide()
+            self.resize(self.width(), self.title_bar.sizeHint().height() + 2)
+            self.fold_button.setText('+')
+        self.grip.setVisible(not self.folded())
+
+    def take(self):
+        """Give the borrowed widget back (before the panel is deleted)."""
+        self.layout().removeWidget(self.content)
+        return self.content
+
+    def keep_inside(self):
+        area = self.parentWidget().rect()
+        width = min(self.width(), area.width())
+        height = min(self.height(), area.height())
+        x = min(max(0, self.x()), area.width() - width)
+        y = min(max(0, self.y()), area.height() - height)
+        self.setGeometry(x, y, width, height)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.grip.move(self.width() - self.grip.width() - 3, self.height() - self.grip.height() - 3)
+        self.grip.raise_()
+
+    def eventFilter(self, watched, event):
+        kind = event.type()
+        if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+            self.raise_()
+            self._drag = (watched, event.globalPosition().toPoint(), self.geometry())
+            return True
+        if kind == QEvent.Type.MouseMove and self._drag is not None and self._drag[0] is watched:
+            _, start, geometry = self._drag
+            delta = event.globalPosition().toPoint() - start
+            if watched is self.grip:
+                self.resize(max(260, geometry.width() + delta.x()), max(120, geometry.height() + delta.y()))
+            else:
+                self.move(geometry.topLeft() + delta)
+            self.keep_inside()
+            return True
+        if kind == QEvent.Type.MouseButtonRelease and self._drag is not None:
+            self._drag = None
+            return True
+        if kind == QEvent.Type.MouseButtonDblClick and watched is self.title_bar:
+            self.toggle_fold()
+            return True
+        return super().eventFilter(watched, event)
+
+    def mousePressEvent(self, event):
+        self.raise_()
+        super().mousePressEvent(event)
 
 
 class TimelineBar(NamedTuple):
@@ -835,6 +966,7 @@ class TimelineBar(NamedTuple):
     color: str
     label: str
     editable: bool = True
+    ticks: tuple = ()  # Moments inside the bar (seconds from its start), e.g. tracking points.
 
 
 class RangeTimeline(QWidget):
@@ -937,6 +1069,15 @@ class RangeTimeline(QWidget):
             p.setPen(QColor('#101b2b') if light and bar.editable else QColor('#e8f0ff'))
             p.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                        QFontMetricsF(p.font()).elidedText(bar.label, Qt.TextElideMode.ElideRight, max(0.0, rect.width() - 10)))
+            if bar.ticks:
+                p.setPen(QPen(QColor('#101b2b'), 1))
+                p.setBrush(QColor('#ffe49c'))
+                for tick in bar.ticks:  # Diamonds on the bottom edge of the bar.
+                    x = self.time_x(start + tick)
+                    if rect.left() - 1 <= x <= rect.right() + 1:
+                        y = rect.bottom()
+                        p.drawPolygon(QPolygonF([QPointF(x, y - 5), QPointF(x + 4, y - 1), QPointF(x, y + 3),
+                                                 QPointF(x - 4, y - 1)]))
         if not self.bars and self.empty_text:
             p.setPen(QColor('#8295af'))
             p.drawText(body, Qt.AlignmentFlag.AlignCenter, self.empty_text)

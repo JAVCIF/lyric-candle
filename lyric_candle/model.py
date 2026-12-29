@@ -29,7 +29,7 @@ PALETTE_KEYS = ('fill', 'painted', 'outline', 'outline_width', 'effect_color')
 SUB_POSITIONS = ('auto', 'below', 'above')
 COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 MIN_TEXT_AREA = 32  # Pixels the text area keeps in each direction, whatever the margins.
-VERSION = '1.6.0-beta'
+VERSION = '1.7.0-beta'
 FORMAT = 'lyric-candle'
 SCHEMA = 2
 
@@ -135,6 +135,18 @@ class SubLine:
 
 
 OVERLAY_ALIGNS = ('left', 'center', 'right')
+OVERLAY_MOTION = ('x', 'y', 'size', 'rotation')  # What the tracking points of a text animate.
+KEY_SNAP = .04  # Seconds: editing this close to a point changes it instead of adding one.
+
+
+@dataclass
+class OverlayKey:
+    """A tracking point of an extra text: where it is at a moment (seconds from its start)."""
+    t: float = 0.0
+    x: float = .5
+    y: float = .5
+    size: int = 48
+    rotation: float = 0.0
 
 
 @dataclass
@@ -157,6 +169,7 @@ class Overlay:
     align: str = 'center'
     fade_in: float = .3
     fade_out: float = .3
+    keys: list[OverlayKey] = field(default_factory=list)  # Tracking points; empty: it stays put.
 
     @property
     def duration(self):
@@ -631,6 +644,15 @@ def _valid_overlay(o):
     for key, ok in checks.items():
         if not ok(getattr(o, key)):
             setattr(o, key, getattr(defaults, key))
+    kept = {}
+    for k in o.keys if isinstance(o.keys, list) else []:
+        if not (isinstance(k, OverlayKey) and _number(k.t, 0, 36000)):
+            continue
+        for key in OVERLAY_MOTION:
+            if not checks[key](getattr(k, key)):
+                setattr(k, key, getattr(o, key))
+        kept.setdefault(round(k.t, 3), k)  # One point per moment.
+    o.keys = [kept[t] for t in sorted(kept)]
     return True
 
 
@@ -720,7 +742,11 @@ def from_dict(data, base: Path | None = None, strict=True):
             cp['subs'].append(sub)
         params['cues'].append(Cue(**cp))
     params['palettes'] = [Palette(**_filtered(Palette, c)) for c in _dicts(data.get('palettes'))]
-    params['overlays'] = [Overlay(**_filtered(Overlay, c)) for c in _dicts(data.get('overlays'))]
+    params['overlays'] = []
+    for c in _dicts(data.get('overlays')):
+        overlay = Overlay(**_filtered(Overlay, c))
+        overlay.keys = [OverlayKey(**_filtered(OverlayKey, k)) for k in _dicts(c.get('keys'))]
+        params['overlays'].append(overlay)
     for key in ('media', 'image', 'video'):
         if params.get(key) and base:
             params[key] = locate_asset(params[key], str(data.get(key + '_absolute') or ''), base)
@@ -812,3 +838,49 @@ def compare_lengths(audio: float | None, video: float | None, tolerance: float =
     if video < audio - tolerance:
         return 'shorter'
     return 'same'
+
+
+def overlay_state(overlay, t):
+    """(x, y, size, rotation) of an extra text at t: its tracking points, interpolated in a
+    straight line, or its fixed values without points."""
+    keys = overlay.keys
+    if not keys:
+        return overlay.x, overlay.y, overlay.size, overlay.rotation
+    rel = t - overlay.start
+    if rel <= keys[0].t:
+        k = keys[0]
+        return k.x, k.y, k.size, k.rotation
+    if rel >= keys[-1].t:
+        k = keys[-1]
+        return k.x, k.y, k.size, k.rotation
+    for a, b in zip(keys, keys[1:]):
+        if a.t <= rel < b.t:
+            f = (rel - a.t) / max(1e-6, b.t - a.t)
+            return (a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, round(a.size + (b.size - a.size) * f),
+                    a.rotation + (b.rotation - a.rotation) * f)
+    k = keys[-1]
+    return k.x, k.y, k.size, k.rotation
+
+
+def overlay_key_at(overlay, t):
+    """The tracking point at t (within KEY_SNAP), or None."""
+    rel = t - overlay.start
+    return next((k for k in overlay.keys if abs(k.t - rel) <= KEY_SNAP), None)
+
+
+def set_overlay_state(overlay, t, **values):
+    """Change where a text is at t. With tracking points, the point at t changes (or a new one
+    is added there); without them, its fixed values."""
+    if not overlay.keys:
+        for key, value in values.items():
+            setattr(overlay, key, value)
+        return
+    point = overlay_key_at(overlay, t)
+    if point is None:
+        x, y, size, rotation = overlay_state(overlay, t)
+        rel = round(min(max(0.0, t - overlay.start), overlay.duration), 3)
+        point = OverlayKey(rel, x, y, size, rotation)
+        overlay.keys.append(point)
+        overlay.keys.sort(key=lambda k: k.t)
+    for key, value in values.items():
+        setattr(point, key, value)

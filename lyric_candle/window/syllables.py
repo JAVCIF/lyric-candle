@@ -141,7 +141,7 @@ class SyllableMixin:
         self.span_owner_combo.setCurrentIndex(max(0, self.span_owner_combo.findData(cue.subs.index(line))))
         if line.tracks in TRACKS:
             self.track.setCurrentIndex(max(0, self.track.findData(line.tracks)))
-        self.tabs.setCurrentIndex(1)
+        self.show_tab(self.span_tab)
         self.refresh_spans()
 
     def fill_span_owners(self):
@@ -369,8 +369,11 @@ class SyllableMixin:
         QMessageBox.information(self, tr('Ajuste orientativo'), tr('{0} marca(s) ajustada(s) a ataques cercanos del audio.\nLos instrumentos también generan ataques: revisa escuchando.').format(count))
 
     def expand_span_editor(self):
-        panel = self.tabs.widget(1)
-        self.tabs.removeTab(1)
+        if self.is_fullscreen_preview():
+            self.show_tab(self.span_tab)  # Full screen already gives the panel room.
+            return
+        panel = self.span_tab
+        self.tabs.removeTab(self.tabs.indexOf(panel))
         dialog = QDialog(self)
         dialog.setWindowTitle(tr('Sílabas · editor ampliado'))
         dialog.resize(1150, 760)
@@ -421,7 +424,7 @@ class SyllableMixin:
         finally:
             timer.stop()
             self.tabs.insertTab(1, panel, tr('Sílabas'))
-            self.tabs.setCurrentIndex(1)
+            self.tabs.setCurrentWidget(panel)
 
     def remove_spans(self):
         cue, rows = self.span_owner(), self.span_rows()

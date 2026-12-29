@@ -18,7 +18,16 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from .model import EFFECT_KEYS, PALETTE_KEYS, VIDEO_FADE, Project, animation_clock, animation_progress, text_area
+from .model import (
+    EFFECT_KEYS,
+    PALETTE_KEYS,
+    VIDEO_FADE,
+    Project,
+    animation_clock,
+    animation_progress,
+    overlay_state,
+    text_area,
+)
 
 
 class Run(NamedTuple):
@@ -546,10 +555,10 @@ class Renderer:
 
     # --- Extra texts (Texts tab) ---------------------------------------------------------
     @staticmethod
-    def overlay_geometry(project, overlay):
+    def overlay_geometry(project, overlay, size=None):
         """Layout of an extra text with its centre at (0, 0): (geometry, box)."""
         text = overlay.text if overlay.text.strip() else ' '
-        g = geometry(text, overlay.font or project.style.font, overlay.size, (), overlay.align)
+        g = geometry(text, overlay.font or project.style.font, size or overlay.size, (), overlay.align)
         top = -(g.ascent + g.descent) / 2
         return g, QRectF(-g.width / 2, top, g.width, g.ascent + g.descent)
 
@@ -560,10 +569,11 @@ class Renderer:
             alpha = overlay_alpha(overlay, t)
             if not alpha or not overlay.text.strip():
                 continue
-            g, box = self.overlay_geometry(project, overlay)
+            x, y, size, rotation = overlay_state(overlay, t)
+            g, box = self.overlay_geometry(project, overlay, size)
             p.save()
-            p.translate(overlay.x * s.width, overlay.y * s.height)
-            p.rotate(overlay.rotation)
+            p.translate(x * s.width, y * s.height)
+            p.rotate(rotation)
             p.translate(box.left(), box.top() + g.ascent)
             p.setOpacity(alpha)
             pen = (QPen(QColor(overlay.outline), overlay.outline_width, Qt.PenStyle.SolidLine,

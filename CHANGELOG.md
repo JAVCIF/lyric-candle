@@ -2,6 +2,12 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
+## Sin publicar / Unreleased
+
+**English:** *Full screen with floating panels*: a bar with play, time and the waveform (or the layer timeline of Texts) appears near the bottom edge, and a right click floats any editor tab over the video; shortcuts work there too. *Simple text tracking*: tracking points keep position, size and rotation of an extra text at moments, moving in a straight line between them; dragging the text at another moment adds a point. *Opening a project no longer waits on ffprobe*: the media is read in the background (the first run of ffprobe after starting Windows could freeze the window), ffmpeg never polls the console, and if the window freezes anyway a report with where it got stuck is saved and shown on the next start.
+
+**Español:** *Pantalla completa con paneles flotantes*: al acercar el mouse abajo aparece una barra con reproducir, el tiempo y la forma de onda (o la línea de tiempo por capas de Textos), y con clic derecho cualquier pestaña del editor flota sobre el video; los atajos también funcionan ahí. *Seguimiento simple de textos*: puntos en el tiempo guardan posición, tamaño y giro de un texto extra, que avanza en línea recta entre ellos; arrastrar el texto en otro momento agrega un punto. *Abrir un proyecto ya no espera a ffprobe*: el medio se lee en segundo plano (la primera ejecución de ffprobe tras encender Windows podía congelar la ventana), ffmpeg ya no consulta la consola, y si aun así la ventana se congela se guarda un diagnóstico de dónde se trabó y se avisa al abrir de nuevo.
+
 ## 1.6.0-beta — 2026-12-16
 
 **English:** *Texts tab* for signs and notes written in the video: its own list and a timeline by layers replace the line table and the waveform while it is open; each text has time, layer, position, size and rotation (dragged in the preview, with number fields to fine-tune), colour, optional outline, font (the lyrics font or its own), alignment and fades, and it is exported with the video. *Syllables on sub-lines*: marked in Syllables like a line and painted with the effect of the line they go with. Lines past the video margins turn yellow in the table until they fit. The font lists of Texts and Sub-lines preview the hovered font, as in Design.

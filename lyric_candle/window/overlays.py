@@ -2,12 +2,14 @@
 by layers that replace the phrase table and the waveform while the tab is open."""
 from __future__ import annotations
 
+import copy
 from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QFormLayout,
     QGroupBox,
@@ -23,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..i18n import tr
-from ..model import Overlay, time_text
+from ..model import Overlay, OverlayKey, overlay_key_at, overlay_state, set_overlay_state, time_text
 from ..widgets import ColorButton, LayerTimeline, TimelineBar
 
 MAX_LAYER = 20
@@ -131,6 +133,29 @@ class OverlayMixin:
                                        'cambiar su tamaño y el círculo de arriba para girarlo (Shift: de 15 en 15°).')))
         layout.addWidget(group)
 
+        # Simple tracking: points in time; between them the text moves in a straight line.
+        group = QGroupBox(tr('Seguimiento'))
+        box = QVBoxLayout(group)
+        self.overlay_track = QCheckBox(tr('Mover con puntos en el tiempo'))
+        self.overlay_track.setToolTip(tr('Cada punto guarda posición, tamaño y giro en un momento; entre puntos el texto '
+                                         'avanza en línea recta.'))
+        self.overlay_track.toggled.connect(self.overlay_tracking_toggled)
+        box.addWidget(self.overlay_track)
+        self.overlay_track_info = self.help_label('')
+        box.addWidget(self.overlay_track_info)
+        row = QHBoxLayout()
+        self.overlay_track_buttons = []
+        for caption, method in ((tr('◀ Punto'), lambda: self.seek_overlay_key(-1)), (tr('Punto aquí'), self.add_overlay_key),
+                                (tr('Quitar'), self.remove_overlay_key), (tr('Punto ▶'), lambda: self.seek_overlay_key(1))):
+            button = QPushButton(caption)
+            button.clicked.connect(method)
+            row.addWidget(button)
+            self.overlay_track_buttons.append(button)
+        box.addLayout(row)
+        box.addWidget(self.help_label(tr('Con puntos, mover el texto en la vista previa (o en los campos de arriba) cambia el '
+                                         'punto de ese momento o agrega uno nuevo ahí. Los puntos se ven como rombos en su barra.')))
+        layout.addWidget(group)
+
         group = QGroupBox(tr('Estilo'))
         form = QFormLayout(group)
         self.overlay_color = ColorButton('#FFFFFF')
@@ -170,7 +195,7 @@ class OverlayMixin:
                                           for o in project.overlays])
 
     def texts_mode(self):
-        return self.tabs.currentWidget() is getattr(self, 'overlay_tab', None)
+        return self.tab_open(getattr(self, 'overlay_tab', None))
 
     def set_texts_mode(self, on):
         """The Texts tab swaps the phrase list and the waveform for its own list and timeline."""
@@ -237,15 +262,16 @@ class OverlayMixin:
         overlay = self.current_overlay()
         if overlay is None:
             return
-        copy = Overlay(**{k: v for k, v in vars(overlay).items() if k != 'uid'})
-        copy.start = round(overlay.end, 3)
-        copy.end = round(min(self.project.duration, copy.start + overlay.duration), 3)
-        if copy.end - copy.start < .1:  # No room after it: same time, next free layer.
-            copy.start, copy.end = overlay.start, overlay.end
-        copy.layer = self.free_layer(copy.start, copy.end)
+        twin = copy.deepcopy(overlay)  # Its tracking points too, not shared.
+        twin.uid = Overlay().uid
+        twin.start = round(overlay.end, 3)
+        twin.end = round(min(self.project.duration, twin.start + overlay.duration), 3)
+        if twin.end - twin.start < .1:  # No room after it: same time, next free layer.
+            twin.start, twin.end = overlay.start, overlay.end
+        twin.layer = self.free_layer(twin.start, twin.end)
         self.record()
-        self.project.overlays.append(copy)
-        self.select_overlay(copy.uid)
+        self.project.overlays.append(twin)
+        self.select_overlay(twin.uid)
         self.changed(panels=True)
 
     def delete_overlay(self):
@@ -276,9 +302,71 @@ class OverlayMixin:
         if overlay is None:
             return
         self.record()
-        for key, value in values.items():
-            setattr(overlay, key, value)
+        set_overlay_state(overlay, self.current_time(), **values)
         self.changed(panels=True)
+
+    # --- tracking points ------------------------------------------------------------------
+    def overlay_tracking_toggled(self, on):
+        overlay = self.current_overlay()
+        if self.loading or overlay is None or bool(overlay.keys) == on:
+            return
+        self.record()
+        if on:  # First point: where the text is now, at the playhead (inside its time).
+            x, y, size, rotation = overlay_state(overlay, self.current_time())
+            rel = round(min(max(0.0, self.current_time() - overlay.start), overlay.duration), 3)
+            overlay.keys = [OverlayKey(rel, x, y, size, rotation)]
+        else:  # Back to fixed values: where it is at the playhead.
+            overlay.x, overlay.y, overlay.size, overlay.rotation = overlay_state(overlay, self.current_time())
+            overlay.size = int(overlay.size)
+            overlay.keys = []
+        self.changed(panels=True)
+
+    def add_overlay_key(self):
+        overlay = self.current_overlay()
+        if overlay is None:
+            return
+        t = self.current_time()
+        if not overlay.start <= t <= overlay.end:
+            self.statusBar().showMessage(tr('Lleva la reproducción dentro del tiempo del texto para poner un punto.'), 5000)
+            return
+        if not overlay.keys:
+            self.overlay_tracking_toggled(True)
+            return
+        if overlay_key_at(overlay, t) is not None:
+            return
+        self.record()
+        x, y, size, rotation = overlay_state(overlay, t)
+        set_overlay_state(overlay, t, x=x, y=y, size=size, rotation=rotation)
+        self.changed(panels=True)
+
+    def remove_overlay_key(self):
+        overlay = self.current_overlay()
+        point = overlay_key_at(overlay, self.current_time()) if overlay is not None else None
+        if point is None:
+            self.statusBar().showMessage(tr('No hay un punto en este momento: usa ◀ Punto o Punto ▶ para ir a uno.'), 5000)
+            return
+        self.record()
+        if len(overlay.keys) == 1:  # The last one: the text keeps that place, fixed.
+            overlay.x, overlay.y, overlay.size, overlay.rotation = point.x, point.y, point.size, point.rotation
+        overlay.keys.remove(point)
+        self.changed(panels=True)
+
+    def seek_overlay_key(self, direction):
+        overlay = self.current_overlay()
+        if overlay is None or not overlay.keys:
+            return
+        rel = self.current_time() - overlay.start
+        times = [k.t for k in overlay.keys]
+        target = (next((t for t in times if t > rel + .01), None) if direction > 0
+                  else next((t for t in reversed(times) if t < rel - .01), None))
+        if target is not None:
+            self.seek(overlay.start + target)
+
+    def overlay_follow(self):
+        """While the playhead moves, the number fields show where a tracked text is."""
+        overlay = self.current_overlay()
+        if overlay is not None and overlay.keys and self.texts_mode() and not self.loading:
+            self.refresh_overlay_controls()
 
     def overlay_number(self, key, value):
         overlay = self.current_overlay()
@@ -288,6 +376,13 @@ class OverlayMixin:
             value = round(value / 100, 4)
         elif key in ('layer', 'size'):
             value = int(value)
+        if key in ('x', 'y', 'size', 'rotation'):  # Where the text is now (its point, if tracked).
+            if abs(overlay_state(overlay, self.current_time())[('x', 'y', 'size', 'rotation').index(key)] - value) < 1e-9:
+                return
+            self.record(('overlay', overlay.uid, key, round(self.current_time(), 2)))
+            set_overlay_state(overlay, self.current_time(), **{key: value})
+            self.changed(panels=True)
+            return
         elif key == 'start':
             value = round(min(value, overlay.end - .05), 3)
         elif key == 'end':
@@ -377,7 +472,8 @@ class OverlayMixin:
                 self.wave_stack.setMaximumHeight(timeline.maximumHeight())
             timeline.set_full(0.0, self.project.duration)
             timeline.bars = [TimelineBar(timeline.layer_lane(o.layer), o.start, o.end, o.color,
-                                         o.text.split('\n')[0] or tr('(sin texto)')) for o in overlays]
+                                         o.text.split('\n')[0] or tr('(sin texto)'),
+                                         ticks=tuple(k.t for k in o.keys)) for o in overlays]
             timeline.selected = selected
             timeline.update()
         finally:
@@ -389,7 +485,7 @@ class OverlayMixin:
         try:
             overlay = self.current_overlay()
             for widget in (*self.overlay_controls.values(), self.overlay_text, self.overlay_color, self.overlay_outline,
-                           self.overlay_font_own, self.overlay_align):
+                           self.overlay_font_own, self.overlay_align, self.overlay_track, *self.overlay_track_buttons):
                 widget.setEnabled(overlay is not None)
             if overlay is None:
                 self.overlay_heading.setText(tr('Sin texto seleccionado. «+ Texto» agrega uno.'))
@@ -400,8 +496,17 @@ class OverlayMixin:
                 time_text(overlay.start), time_text(overlay.end), overlay.duration, overlay.layer))
             if self.overlay_text.toPlainText() != overlay.text:
                 self.overlay_text.setPlainText(overlay.text)
-            values = {'start': overlay.start, 'end': overlay.end, 'layer': overlay.layer, 'x': overlay.x * 100,
-                      'y': overlay.y * 100, 'size': overlay.size, 'rotation': overlay.rotation,
+            x, y, size, rotation = overlay_state(overlay, self.current_time())
+            self.overlay_track.setChecked(bool(overlay.keys))
+            for button in self.overlay_track_buttons:
+                button.setEnabled(bool(overlay.keys) or button.text() == tr('Punto aquí'))
+            point = overlay_key_at(overlay, self.current_time())
+            self.overlay_track_info.setText(
+                tr('Sin puntos: el texto se queda donde lo pongas.') if not overlay.keys else
+                tr('{0} punto(s) · {1}').format(len(overlay.keys), tr('estás sobre un punto') if point else
+                                                tr('entre puntos: mover el texto agrega uno aquí')))
+            values = {'start': overlay.start, 'end': overlay.end, 'layer': overlay.layer, 'x': x * 100,
+                      'y': y * 100, 'size': size, 'rotation': rotation,
                       'outline_width': overlay.outline_width, 'fade_in': overlay.fade_in, 'fade_out': overlay.fade_out}
             for key, value in values.items():
                 self.overlay_controls[key].setValue(value)

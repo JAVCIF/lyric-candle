@@ -389,7 +389,6 @@ EN = {
         'Enter inside a box splits that line into two rows in the video, aligned to its side. '
         'In the table the break shows as ↵ and Shift+Enter adds one; Delete removes the selected '
         'phrase (Ctrl+Z brings it back).',
-    'Espacio: reproducir / pausar · Esc: salir': 'Space: play / pause · Esc: exit',
     'Distancia vertical entre las dos líneas centradas.': 'Vertical distance between the two centered lines.',
     'Solo se usa con «Dos líneas» en «Centro · principal arriba». En las demás posiciones cada línea va pegada a su margen (arriba y abajo).':
         'Only used with "Two lines" in "Center · main on top". In the other positions each line sits on its own margin (top and bottom).',
@@ -663,6 +662,38 @@ EN = {
     'X': 'X',
     'Y': 'Y',
     '{0} → {1} ({2:.2f} s) · capa {3}': '{0} → {1} ({2:.2f} s) · layer {3}',
+
+    # --- 1.7: full-screen panels, text tracking, freeze report ----------------------------
+    'Cada punto guarda posición, tamaño y giro en un momento; entre puntos el texto avanza en línea recta.':
+        'Each point keeps position, size and rotation at a moment; between points the text moves in a straight line.',
+    'Cerrar (vuelve a su pestaña)': 'Close (back to its tab)',
+    'Clic derecho: paneles del editor · Esc: cerrar panel / salir': 'Right click: editor panels · Esc: close panel / leave',
+    'Con puntos, mover el texto en la vista previa (o en los campos de arriba) cambia el punto de ese momento o agrega uno nuevo ahí. Los puntos se ven como rombos en su barra.':
+        'With points, moving the text in the preview (or in the fields above) changes the point at that moment or adds a new one there. Points show as diamonds on its bar.',
+    'Espacio: reproducir / pausar · Clic derecho: paneles · Esc: salir': 'Space: play / pause · Right click: panels · Esc: leave',
+    'Fijar barra': 'Pin bar',
+    'Fijar la barra de tiempo': 'Pin the timeline bar',
+    'La app se congeló la última vez': 'The app froze last time',
+    'Leyendo las propiedades del medio…': 'Reading the media properties…',
+    'Lleva la reproducción dentro del tiempo del texto para poner un punto.': 'Move the playhead inside the time of the text to add a point.',
+    'Mover con puntos en el tiempo': 'Move with points in time',
+    'No hay un punto en este momento: usa ◀ Punto o Punto ▶ para ir a uno.': 'There is no point at this moment: use ◀ Point or Point ▶ to go to one.',
+    'Paneles del editor': 'Editor panels',
+    'Plegar / desplegar': 'Fold / unfold',
+    'Punto aquí': 'Point here',
+    'Punto ▶': 'Point ▶',
+    'Quitar': 'Remove',
+    'Salir de pantalla completa': 'Leave full screen',
+    'Se guardó un diagnóstico de lo que estaba haciendo en:\n{0}\n\nCompártelo para encontrar la causa.':
+        'A report of what it was doing was saved in:\n{0}\n\nShare it to find the cause.',
+    'Seguimiento': 'Tracking',
+    'Sin puntos: el texto se queda donde lo pongas.': 'No points: the text stays where you put it.',
+    'entre puntos: mover el texto agrega uno aquí': 'between points: moving the text adds one here',
+    'estás sobre un punto': 'on a point',
+    '{0} punto(s) · {1}': '{0} point(s) · {1}',
+    '⏸ Pausa': '⏸ Pause',
+    '▶ Reproducir': '▶ Play',
+    '◀ Punto': '◀ Point',
 
     # --- errors -------------------------------------------------------------------------
     'Lyric Candle · error': 'Lyric Candle · error',

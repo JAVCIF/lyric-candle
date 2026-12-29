@@ -22,7 +22,7 @@ class ExportMixin:
         if drafts:
             row = next(i for i, cue in enumerate(self.project.cues) if cue.uid in drafts)
             self.table.selectRow(row)
-            self.tabs.setCurrentIndex(0)
+            self.show_tab(self.cue_tab)
             QMessageBox.information(self, tr('Texto sin aplicar'),
                                     tr('Hay {0} frase(s) con texto sin aplicar. Revisa y aplica sus cambios antes de exportar. '
                                        'Guardar conserva los borradores para retomarlos después.').format(len(drafts)))

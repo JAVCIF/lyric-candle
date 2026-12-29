@@ -17,6 +17,7 @@ from .. import media as media_tools
 from ..i18n import tr
 from ..media import StillFrameWorker, WaveWorker
 from ..model import time_text
+from ..watchdog import breadcrumb
 
 
 class TransportMixin:
@@ -81,6 +82,7 @@ class TransportMixin:
         self.time_label.setText(f'{time_text(self.position)} / {time_text(self.project.duration)}')
         self.update_keyframe_position()
         self.update_block_timelines()
+        self.overlay_follow()
         self.preview.update()
         self.waveform.update()
 
@@ -387,6 +389,7 @@ class TransportMixin:
     def set_media_source(self, force=False, position=None):
         if self.loaded_sources == (self.project.media, self.project.video) and not force:
             return
+        breadcrumb('cargar medio: ' + (Path(self.project.media).name if self.project.media else '(ninguno)'))
         self.pause()
         self.abort_video_prime()
         self.cancel_still_frames()
@@ -412,6 +415,7 @@ class TransportMixin:
         old_sink.deleteLater()
         if self.project.video and Path(self.project.video).is_file():
             self.loaded_video = self.project.video
+            breadcrumb('video de fondo aparte: setSource')
             self.video_player.setSource(QUrl.fromLocalFile(self.project.video))
         else:
             self.loaded_video = ''
@@ -425,7 +429,9 @@ class TransportMixin:
         # Stop before switching: the old decoder is released before the new one opens.
         self.player.stop()
         if self.project.media and Path(self.project.media).is_file():
+            breadcrumb('reproductor: setSource')
             self.player.setSource(QUrl.fromLocalFile(self.project.media))
+            breadcrumb('forma de onda: iniciar ffmpeg')
             self.wave_job = WaveWorker(self.project.media, self)
             self.wave_job.ready.connect(lambda peaks, duration, gen=generation: self.wave_ready(peaks, duration)
                                         if gen == self._source_generation else None)

@@ -209,8 +209,10 @@ class StyleMixin:
         self.changed(panels=True)
 
     # --- Base video -------------------------------------------------------------------
-    def media_info(self, quiet=True):
-        """ffprobe data of the loaded media, cached per file version; None if unavailable."""
+    def media_info(self, quiet=True, wait=False):
+        """ffprobe data of the loaded media, cached per file version; None if unavailable.
+        Without wait, an uncached file is read in the background (the panels refresh when it
+        arrives) so refreshing the window never blocks on ffprobe."""
         media = video_source(self.project)
         if not media or not Path(media).is_file() or not media_tools.executable('ffprobe'):
             return None
@@ -218,21 +220,72 @@ class StyleMixin:
             key = (media, Path(media).stat().st_mtime)
         except OSError:
             return None
-        if self._media_info[0] != key:
-            try:
-                self._media_info = (key, stream_info(media))
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:  # Unreadable file or ffprobe failure.
-                self._media_info = (key, None)
-                if not quiet:
-                    self.statusBar().showMessage(tr('No se pudo leer el video: ') + str(exc)[:200], 9000)
+        if self._media_info[0] == key:
+            return self._media_info[1]
+        if not wait:
+            self.start_probe(key, media)
+            return None
+        try:
+            self._media_info = (key, stream_info(media))
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:  # Unreadable file or ffprobe failure.
+            self._media_info = (key, None)
+            if not quiet:
+                self.statusBar().showMessage(tr('No se pudo leer el video: ') + str(exc)[:200], 9000)
         return self._media_info[1]
+
+    def probing(self):
+        """Waiting for the background ffprobe of the loaded media (until its result arrives)."""
+        return self.probe_job is not None
+
+    def start_probe(self, key, media):
+        if self.probe_job is not None and self.probe_job.key == key:
+            return
+        if self.probe_job is not None:
+            self.probe_jobs.append(self.probe_job)  # Let it finish; its result is ignored.
+        job = self.probe_job = media_tools.ProbeWorker(key, media, self)
+        job.probed.connect(self.probe_ready)
+        job.finished.connect(lambda j=job: self.probe_finished(j))
+        job.start()
+
+    def probe_finished(self, job):
+        if job in self.probe_jobs:
+            self.probe_jobs.remove(job)
+        if self.probe_job is job:  # Ended without a result: stop showing «Leyendo…».
+            self.probe_job = None
+            self.update_source_label()
+
+    def probe_ready(self, key, info, error):
+        if self.probe_job is not None and self.probe_job.key == key:
+            self.probe_job = None
+        media = video_source(self.project)
+        try:
+            current = (media, Path(media).stat().st_mtime) if media else None
+        except OSError:
+            current = None
+        if key != current:
+            return  # Another file was loaded meanwhile.
+        self._media_info = (key, info)
+        s = self.project.style
+        if self.adopt_pending and s.match_media and info and info.get('video'):
+            size, rate = canvas_size(info['video']), frame_rate(info['video'])
+            if size and (size != (s.width, s.height) or (rate and abs(rate - s.fps) > 1e-3)):
+                # «Same as the base video»: the file changed since the project was saved.
+                s.width, s.height = size
+                if rate:
+                    s.fps = rate
+                self.dirty = True
+                self.adopt_pending = False
+                self.refresh_all()
+                return
+        self.adopt_pending = False
+        self.refresh_panels()
 
     def base_video_canvas(self):
         """(width, height, fps) of the base video for the canvas, or None with a message."""
         if not media_tools.executable('ffprobe'):
             self.statusBar().showMessage(tr('Leer el video base necesita ffprobe (tools/ o PATH).'), 9000)
             return None
-        info = self.media_info(quiet=False)
+        info = self.media_info(quiet=False, wait=True)
         if not info or not info.get('video'):
             self.statusBar().showMessage(tr('Carga un video con «Audio / video» para usar su resolución y FPS.'), 9000)
             return None
@@ -278,6 +331,8 @@ class StyleMixin:
             text = tr('Sin medio. Carga un video para usar su resolución, FPS y formato.')
         elif not media_tools.executable('ffprobe'):
             text = tr('Instala ffprobe para leer las propiedades del video base.')
+        elif info is None and self.probing():
+            text = tr('Leyendo las propiedades del medio…')
         elif info is None:
             text = tr('No se pudieron leer las propiedades del medio.')
         else:
@@ -357,7 +412,7 @@ class StyleMixin:
         layout.addWidget(self.help_label(tr('Subida 0 y escala 1 desactivan el movimiento y el crecimiento. Cada marca puede sobrescribir estos valores. El énfasis regresa suavemente a la posición original.')))
         layout.addWidget(self.help_label(tr('Con solapado, la salida continúa después del final de la frase. Sin solapado, termina dentro de su intervalo. La duración del proyecto siempre recorta el resultado final.')))
         btn = QPushButton(tr('Abrir editor de sílabas'))
-        btn.clicked.connect(lambda: self.tabs.setCurrentIndex(1))
+        btn.clicked.connect(lambda: self.show_tab(self.span_tab))
         layout.addWidget(btn)
         layout.addStretch()
         return scroll
