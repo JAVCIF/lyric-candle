@@ -1,6 +1,6 @@
-# Verificación · 1.6.0-beta
+# Verificación · 1.7.0-beta
 
-## Sin publicar · 1.7: pantalla completa con paneles, seguimiento de textos y apertura sin esperas
+## 1.7.0-beta
 
 15 pruebas nuevas (suite: **321**): puntos de seguimiento (línea recta entre puntos, editar o agregar el punto del momento, guardado y reparación, el render los sigue), en la ventana (activar, campos en otro momento, saltar entre puntos, quitar y deshacer, arrastrar en otro momento agrega un punto con un solo deshacer, duplicar no comparte puntos), pantalla completa (las pestañas flotan y regresan en orden, Esc cierra el último panel y luego sale, los atajos funcionan, la forma de onda pasa a la barra y vuelve, la barra aparece cerca del borde, la opción de otro monitor deja el editor libre), abrir un proyecto no espera a un ffprobe lento y ajusta el lienzo al llegar el resultado, ffmpeg nunca lee la consola, y el vigilante deja un diagnóstico si la ventana se congela. Se ejecutaron junto con i18n, textos, pantalla completa, audio aparte, video base, cambio de medio, bloques, estabilidad, keyframes y v1.3. Pendiente en Windows: confirmar que la primera apertura de un proyecto ya no se congela (si pasa, el diagnóstico dirá dónde).
 

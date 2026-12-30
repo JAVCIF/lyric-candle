@@ -1,8 +1,8 @@
-# Verification · 1.6.0-beta
+# Verification · 1.7.0-beta
 
 [English](VERIFICATION.en.md) · [Español](VERIFICATION.es.md) · [Home](../README.md)
 
-## Unreleased · 1.7: full screen with panels, text tracking and opening without waits
+## 1.7.0-beta
 
 15 new tests (suite: **321**): tracking points (straight line between points, editing or adding the point of the moment, saving and repair, the renderer follows them), in the window (turning it on, fields at another moment, jumping between points, removing and undo, dragging at another moment adds a point with one undo step, duplicates do not share points), full screen (tabs float and return in order, Esc closes the last panel then leaves, shortcuts work, the waveform moves to the bar and back, the bar shows near the edge, the other-monitor option leaves the editor free), opening a project does not wait on a slow ffprobe and fixes the canvas when the result arrives, ffmpeg never reads the console, and the watchdog leaves a report when the window freezes. They ran together with i18n, texts, full screen, separate audio, base video, media switching, blocks, stability, keyframes and v1.3. Still to check on Windows: the first opening of a project no longer freezes (if it does, the report will say where).
 

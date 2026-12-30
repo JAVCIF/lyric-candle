@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Resumen en español](README.es.md)
 
-## Sin publicar / Unreleased
+## 1.7.0-beta — 2026-12-30
 
 **English:** *Full screen with floating panels*: a bar with play, time and the waveform (or the layer timeline of Texts) appears near the bottom edge, and a right click floats any editor tab over the video; shortcuts work there too. With two monitors it can open on the other one (Options → Full screen), leaving the editor free. *Simple text tracking*: tracking points keep position, size and rotation of an extra text at moments, moving in a straight line between them; dragging the text at another moment adds a point. *Opening a project no longer waits on ffprobe*: the media is read in the background (the first run of ffprobe after starting Windows could freeze the window), ffmpeg never polls the console, and if the window freezes anyway a report with where it got stuck is saved and shown on the next start.
 
