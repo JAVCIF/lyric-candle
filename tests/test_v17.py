@@ -249,7 +249,7 @@ class FullscreenPanelTests(Window):
 class OpeningTests(Window):
     def test_opening_does_not_wait_on_ffprobe(self):
         w = self.w
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             clip = Path(tmp, 'clip.mp4')
             subprocess.run([media.executable('ffmpeg'), '-v', 'error', '-y', '-f', 'lavfi', '-i',
                             'color=c=red:s=320x240:r=10:d=1', '-pix_fmt', 'yuv420p', str(clip)], check=True)
@@ -276,6 +276,10 @@ class OpeningTests(Window):
                 spin(.1)
             self.assertEqual((w.project.style.width, w.project.style.height), (320, 240))
             self.assertTrue(w.dirty)
+            # Let go of the clip before the folder is removed (Windows keeps open files locked).
+            w.project = Project(duration=1)
+            w.set_media_source(force=True)
+            spin(.3)
 
     def test_ffmpeg_never_reads_the_console(self):
         calls = []
